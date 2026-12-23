@@ -1,0 +1,17 @@
+[package]
+name = "pedal"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[profile.release]
+opt-level = 3 # audio needs speed more than small size
+
+[dependencies]
+effects = { path = "../effects" }
+esp-idf-svc = "0.54"
+# esp-idf-sys 0.39.0 does not compile with 0.2.192: https://github.com/esp-rs/esp-idf/issues/673
+libc = "=0.2.191"
+
+[build-dependencies]
+embuild = "0.33"
