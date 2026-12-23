@@ -1,0 +1,4 @@
+{
+  // The extension sends "never", but the older rust-analyzer in the image only knows true and false.
+  "rust-analyzer.inlayHints.implicitDrops.enable": false
+}

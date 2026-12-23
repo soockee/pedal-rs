@@ -23,6 +23,19 @@ In the monitor, press one letter:
 
 It prints the input level once a second. `-140 dB` is silence.
 
+## VS Code
+
+VS Code runs on Windows, while Rust and its extensions run in the container.
+
+1. Run `esp32.ps1 test` once, so the container image exists.
+2. Install the extension [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
+3. In the VS Code settings, search for `dev.containers.dockerPath` and set it to `podman`.
+4. Open this folder, press F1 and choose **Dev Containers: Reopen in Container**.
+
+rust-analyzer needs a few minutes the first time, because it compiles ESP-IDF once for itself. If opening hangs at "Starting container" for more than a minute, close the window and reopen the folder in the container: the second try finds the container already running.
+
+Flash and monitor from a PowerShell window on Windows, because the container cannot reach the USB port.
+
 ## Learning Rust: the exercises
 
 The effects are in [effects/src/lib.rs](effects/src/lib.rs) and are written as exercises. The tests describe what each one must do.
