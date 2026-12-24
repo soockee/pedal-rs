@@ -40,10 +40,22 @@ Flash and monitor from a PowerShell window on Windows, because the container can
 
 The effects are in [effects/src/lib.rs](effects/src/lib.rs) and are written as exercises. The tests describe what each one must do.
 
-1. **Drive** (start here): `esp32.ps1 test` shows one failing test. Change `drive` until all of them pass.
-2. Tremolo
+1. **Drive**: done.
+2. **Tremolo** (next): `esp32.ps1 test` shows three failing tests. Change `process` until its tests pass.
 3. Delay
 4. A chain of all three
+
+## See what the effects do
+
+**https://soockee.github.io/pedal-rs/** shows each effect's sound wave, with sliders for its inputs. The page runs the real code from `effects`, and every push to `main` publishes it again.
+
+To see your changes before pushing, run this in the VS Code terminal, inside the container:
+
+```bash
+bash /project/page/build.sh live
+```
+
+Then open http://localhost:7878. After changing an effect, stop it with Ctrl+C, run it again and reload the page.
 
 ## Wiring
 

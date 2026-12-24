@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>pedal-rs effects</title>
+<style>
+  body { max-width: 760px; margin: 2rem auto; padding: 0 1rem; font-family: sans-serif; line-height: 1.5; color: #222; background: white; }
+  form { margin-bottom: 3rem; }
+  label { display: grid; grid-template-columns: 7rem 1fr 3rem; gap: 1rem; margin: .5rem 0; }
+  svg { width: 100%; font-size: 13px; }
+  polyline { fill: none; stroke-width: 2; }
+  .input { stroke: #999; } .output { stroke: #257de0; } .volume { stroke: #f47230; }
+</style>
+
+<h1>pedal-rs effects</h1>
+<p>Move the sliders to see what each effect does to a sound wave. The waves are calculated by the same Rust code that runs on the pedal.</p>
+
+<form id="drive">
+  <h2>Drive</h2>
+  <p>Makes the wave taller and cuts off everything beyond 1.0 and -1.0. The flat tops are the distortion you hear.</p>
+  <label>Amount <input type="range" name="amount" min="0" max="1" step="0.01" value="1"><output></output></label>
+  <label>Input level <input type="range" name="level" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the drive"></svg>
+</form>
+
+<form id="tremolo">
+  <h2>Tremolo</h2>
+  <p>Makes the sound quieter and louder in a steady rhythm. The shape of the wave stays the same.</p>
+  <label>Rate in Hz <input type="range" name="rate" min="0.5" max="10" step="0.5" value="3"><output></output></label>
+  <label>Depth <input type="range" name="depth" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the tremolo"></svg>
+</form>
+
+<script type="module">
+  const SAMPLE_RATE = 48000;
+  const { instance } = await WebAssembly.instantiateStreaming(fetch("page.wasm", { cache: "no-cache" }));
+  const rust = instance.exports;
+
+  const wave = (hz, level, samples) =>
+    Array.from({ length: samples }, (_, i) => level * Math.sin(i / SAMPLE_RATE * hz * 2 * Math.PI));
+
+  const throughTremolo = (samples, rate, depth) => {
+    const tremolo = rust.tremolo_new(rate);
+    const out = samples.map(sample => rust.tremolo_process(tremolo, sample, depth));
+    rust.tremolo_free(tremolo);
+    return out;
+  };
+
+  const effects = {
+    drive({ amount, level }) {
+      const input = wave(100, level, SAMPLE_RATE * 0.03);
+      return ["30 ms", { input, output: input.map(sample => rust.drive(sample, amount)) }];
+    },
+    tremolo({ rate, depth }) {
+      const input = wave(40, 0.9, SAMPLE_RATE);
+      // A constant 1.0 going in comes out as the volume itself.
+      const volume = throughTremolo(input.map(() => 1), rate, depth);
+      return ["1 second", { input, output: throughTremolo(input, rate, depth), volume }];
+    },
+  };
+
+  const y = sample => 130 - sample * 90;
+
+  function picture(duration, lines) {
+    let svg = [1, 0, -1].map(level =>
+      `<path d="M50 ${y(level)}H700" stroke="#ccc"/><text x="42" y="${y(level) + 4}" text-anchor="end">${level.toFixed(1)}</text>`).join("");
+    Object.entries(lines).forEach(([name, samples], index) => {
+      const x = 50 + index * 120, step = Math.ceil(samples.length / 1500);
+      const points = [];
+      for (let i = 0; i < samples.length; i += step)
+        points.push(`${(50 + 650 * i / samples.length).toFixed(1)},${y(samples[i]).toFixed(1)}`);
+      svg += `<path class="${name}" d="M${x} 16h20" stroke-width="3"/><text x="${x + 26}" y="20">${name}</text>`;
+      svg += `<polyline class="${name}" points="${points.join(" ")}"/>`;
+    });
+    return svg + `<text x="700" y="250" text-anchor="end">${duration}</text>`;
+  }
+
+  for (const form of document.forms) {
+    const draw = () => {
+      const values = {};
+      for (const slider of form.querySelectorAll("input")) {
+        values[slider.name] = slider.valueAsNumber;
+        slider.nextElementSibling.textContent = slider.value;
+      }
+      let svg;
+      try {
+        svg = picture(...effects[form.id](values));
+      } catch (error) {
+        svg = `<text x="50" y="130">The Rust code stopped with an error. The tests show where.</text>`;
+        console.error(error);
+      }
+      form.querySelector("svg").innerHTML = svg;
+    };
+    form.addEventListener("input", draw);
+    draw();
+  }
+</script>
+</html>
