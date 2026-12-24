@@ -13,22 +13,34 @@
 </style>
 
 <h1>pedal-rs effects</h1>
-<p>Move the sliders to see what each effect does to a sound wave. The waves are calculated by the same Rust code that runs on the pedal.</p>
+<p>Move the sliders to see what each effect does to a sound wave, also while a string is playing. The waves are calculated by the same Rust code that runs on the pedal.</p>
 
 <form id="drive">
   <h2>Drive</h2>
   <p>Makes the wave taller and cuts off everything beyond 1.0 and -1.0. The flat tops are the distortion you hear.</p>
+  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the drive"></svg>
+
+  <h3>With a guitar string</h3>
+  <p>The string is loudest right after the pluck, so that is where the drive cuts off the most. The left picture shows which output your code gives for each input. Its orange part is what the string uses right now: when it reaches the flat ends, the wave on the right gets flat tops.</p>
   <label>Amount <input type="range" name="amount" min="0" max="1" step="0.01" value="1"><output></output></label>
   <label>Input level <input type="range" name="level" min="0" max="1" step="0.01" value="0.8"><output></output></label>
-  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the drive"></svg>
+  <span class="controls"></span>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="Which output belongs to each input, and 20 ms of the sound before and after the drive"></svg>
+  <svg class="timeline" viewBox="0 0 720 240" role="img" aria-label="The string before and after the drive over 5 seconds"></svg>
 </form>
 
 <form id="tremolo">
   <h2>Tremolo</h2>
   <p>Makes the sound quieter and louder in a steady rhythm. The shape of the wave stays the same.</p>
+  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the tremolo"></svg>
+
+  <h3>With a guitar string</h3>
+  <p>The hand is <code>phase</code>: it goes round once per cycle. On the way down <code>dip</code> grows and the sound gets quieter, on the way up it gets louder again. At the top the phase jumps from 1 to 0, but the volume does not jump.</p>
   <label>Rate in Hz <input type="range" name="rate" min="0.5" max="10" step="0.5" value="3"><output></output></label>
   <label>Depth <input type="range" name="depth" min="0" max="1" step="0.01" value="0.8"><output></output></label>
-  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the tremolo"></svg>
+  <span class="controls"></span>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The phase as the hand of a clock, with the dip and the volume it leads to"></svg>
+  <svg class="timeline" viewBox="0 0 720 220" role="img" aria-label="The string, the volume and what you hear over 5 seconds"></svg>
 </form>
 
 <form id="delay">
@@ -37,20 +49,13 @@
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the delay"></svg>
 
   <h3>With a guitar string</h3>
-  <p>The ring is the delay's buffer, drawn as 16 plates. The hand goes round once per delay time. At each plate you hear what lies there plus the string, and the sum goes back on the plate, quieter. A held note is still ringing in the next round, so its echoes pile up. Move the sliders while it plays to change the delay.</p>
-  <label>Time in s <input type="range" name="seconds" min="0.1" max="0.5" step="0.05" value="0.2"><output></output></label>
+  <p>The ring is the delay's buffer, drawn as 16 plates. The rate is how often the hand goes round per second, so 5 Hz means an echo every 0.2 seconds. At each plate you hear what lies there plus the string, and the sum goes back on the plate, quieter. A held note is still ringing in the next round, so its echoes pile up.</p>
+  <label>Rate in Hz <input type="range" name="rate" min="2" max="10" step="0.5" value="5"><output></output></label>
   <label>Feedback <input type="range" name="feedback" min="0" max="0.9" step="0.01" value="0.6"><output></output></label>
-  <select id="playing" aria-label="What is played">
-    <option value="held">One note, held for 2 seconds</option>
-    <option value="riff">Four short notes</option>
-  </select>
-  <button type="button" id="wet">Play with delay</button>
-  <button type="button" id="dry">Play without delay</button>
-  <button type="button" id="slow">Slow motion, no sound</button>
+  <span class="controls"></span>
   <button type="button" id="step">Next plate</button>
-  <button type="button" id="stop">Stop</button>
-  <svg id="plates" viewBox="0 0 720 240" role="img" aria-label="The plates of the delay, the plate in use, and how loud the sound on it is"></svg>
-  <svg id="string" viewBox="0 0 720 320" role="img" aria-label="The string, its first three echoes, and all of them added up"></svg>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The plates of the delay, the plate in use, and how loud the sound on it is"></svg>
+  <svg class="timeline" viewBox="0 0 720 320" role="img" aria-label="The string, its first three echoes, and all of them added up"></svg>
 </form>
 
 <script type="module">
@@ -79,10 +84,10 @@
       const volume = throughTremolo(input.map(() => 1), rate, depth);
       return ["1 second", { input, output: throughTremolo(input, rate, depth), volume }];
     },
-    delay({ seconds, feedback }) {
+    delay({ rate, feedback }) {
       // One short note, then silence.
       const input = wave(100, 0.9, SAMPLE_RATE).map((sample, i) => i < SAMPLE_RATE * 0.05 ? sample : 0);
-      const delay = rust.delay_new(seconds);
+      const delay = rust.delay_new(rate);
       const output = input.map(sample => rust.delay_process(delay, sample, feedback));
       rust.delay_free(delay);
       return ["1 second", { input, output }];
@@ -125,13 +130,17 @@
     draw();
   }
 
-  const byId = id => document.getElementById(id);
-  const SECONDS = 5, VOLUME = 0.1, PLATES = 16;
+  const SECONDS = 5, VOLUME = 0.05;
 
   // A plucked string: a burst of noise goes round and round and gets softer each time.
   // That is a very short delay, too.
   function pluck(out, start, seconds, hz) {
-    const ring = Array.from({ length: Math.round(SAMPLE_RATE / hz) }, () => Math.random() - 0.5);
+    let ring = Array.from({ length: Math.round(SAMPLE_RATE / hz) }, () => Math.random() - 0.5);
+    // Smooth the noise, or it hisses, and bring its loudest sample to 0.5.
+    for (let i = 0; i < 100; i++) ring = ring.map((sample, i) => (sample + ring[(i + 1) % ring.length]) / 2);
+    const average = ring.reduce((sum, sample) => sum + sample) / ring.length;
+    const loudest = Math.max(...ring.map(sample => Math.abs(sample - average)));
+    ring = ring.map(sample => (sample - average) / loudest / 2);
     const first = Math.round(start * SAMPLE_RATE), length = seconds * SAMPLE_RATE, fade = 0.03 * SAMPLE_RATE;
     for (let i = 0; i < length; i++) {
       const here = i % ring.length;
@@ -143,133 +152,240 @@
   pluck(strings.held, 0, 2, 110);
   [110, 130.8, 146.8, 164.8].forEach((hz, i) => pluck(strings.riff, i * 0.3, 0.25, hz));
 
-  const delayForm = document.forms.delay;
-  let wet, dryLevels, wetLevels, audio, source, frame, resume;
-  let withDelay = true, position = 0;
-
   // The loudest sample of each part of the sound.
   const loudness = (samples, block) => Array.from({ length: Math.floor(samples.length / block) }, (_, i) =>
     samples.subarray(i * block, (i + 1) * block).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0));
 
-  function drawString() {
-    const dry = strings[byId("playing").value];
-    const seconds = delayForm.seconds.valueAsNumber, feedback = delayForm.feedback.valueAsNumber;
-    const delay = rust.delay_new(seconds);
-    wet = dry.map(sample => rust.delay_process(delay, sample, feedback));
+  // The timelines are 290 columns wide, each 2 units, and start at 120.
+  const COLUMNS = 290, COLUMN = SECONDS * SAMPLE_RATE / COLUMNS;
+  const columns = samples => loudness(samples, Math.floor(COLUMN)).slice(0, COLUMNS);
+  const laneName = (text, middle) => `<text x="0" y="${middle + 4}">${text}</text>`;
+  const bars = (levels, middle, color) => `<path stroke="${color}" stroke-width="2" d="${levels.map((level, i) =>
+    level === null ? "" : `M${120 + i * 2} ${(middle - level * 45 - 0.5).toFixed(1)}v${(level * 90 + 1).toFixed(1)}`).join("")}"/>`;
+  function timeline(form, svg, bottom) {
+    for (let second = 0; second <= SECONDS; second++)
+      svg += `<text x="${120 + second * 116}" y="${bottom}" text-anchor="middle">${second} s</text>`;
+    form.querySelector(".timeline").innerHTML = svg + `<path class="now" d="M0 0V${bottom - 16}" stroke="#222" stroke-width="2"/>`;
+  }
+  const sliders = form => Object.fromEntries([...form.querySelectorAll("input")].map(slider => [slider.name, slider.valueAsNumber]));
+
+  let audio, stopPlaying = () => {};
+
+  // Lets a form play the string, with its pictures in step with the sound.
+  // `update` runs the effect, draws the timeline and returns the sound without and with the effect.
+  // `show` draws one moment, given in seconds.
+  function addPlayer(form, update, show) {
+    form.querySelector(".controls").innerHTML = `
+      <select name="playing" aria-label="What is played">
+        <option value="held">One note, held for 2 seconds</option>
+        <option value="riff">Four short notes</option>
+      </select>
+      <button type="button" name="wet">Play with ${form.id}</button>
+      <button type="button" name="dry">Play without ${form.id}</button>
+      <button type="button" name="slow">Slow motion, no sound</button>
+      <button type="button" name="stop">Stop</button>`;
+    let sound, source, frame, resume, withEffect = true, position = 0;
+
+    function draw(time) {
+      position = Math.min(time, SECONDS);
+      show(position, withEffect);
+      form.querySelector(".now").setAttribute("transform", `translate(${120 + position * 116} 0)`);
+    }
+
+    function recalculate() {
+      sound = update(strings[form.playing.value], sliders(form));
+      draw(position);
+    }
+
+    function stop() {
+      source?.stop();
+      source = resume = undefined;
+      cancelAnimationFrame(frame);
+    }
+
+    // Only one effect plays at a time.
+    function begin(effect) {
+      stopPlaying();
+      stopPlaying = stop;
+      withEffect = effect;
+    }
+
+    function follow(clock) {
+      draw(clock());
+      if (position < SECONDS) frame = requestAnimationFrame(() => follow(clock));
+      else resume = undefined;
+    }
+
+    function listen(effect, from = 0) {
+      begin(effect);
+      resume = () => listen(effect, position);
+      audio ??= new AudioContext();
+      audio.resume();
+      const buffer = audio.createBuffer(1, SECONDS * SAMPLE_RATE, SAMPLE_RATE);
+      buffer.copyToChannel(effect ? sound.wet : sound.dry, 0);
+      source = audio.createBufferSource();
+      source.buffer = buffer;
+      const volume = audio.createGain(), start = audio.currentTime + 0.05 - from;
+      source.connect(volume).connect(audio.destination);
+      // Fade out, so loud echoes do not end with a click.
+      volume.gain.value = VOLUME;
+      volume.gain.setValueAtTime(VOLUME, start + SECONDS - 0.1);
+      volume.gain.linearRampToValueAtTime(0, start + SECONDS);
+      source.start(start + from, from);
+      follow(() => Math.max(from, audio.currentTime - start));
+    }
+
+    function slowMotion(from = 0) {
+      begin(true);
+      resume = () => slowMotion(position);
+      const start = performance.now();
+      follow(() => from + (performance.now() - start) / 1000 / 10);
+    }
+
+    form.wet.onclick = () => listen(true);
+    form.dry.onclick = () => listen(false);
+    form.slow.onclick = () => slowMotion();
+    form.stop.onclick = stop;
+    form.playing.oninput = () => { position = 0; };
+    form.addEventListener("input", recalculate);
+    // The sound changes when the slider is let go. Restarting it on every small move would crackle.
+    form.addEventListener("change", () => resume?.());
+    recalculate();
+
+    // Moves to another moment without playing.
+    return next => {
+      stop();
+      withEffect = true;
+      draw(next(position));
+    };
+  }
+
+  const meter = (y, name, level, color, number = "") =>
+    `<text x="290" y="${y + 5}">${name}</text><path d="M450 ${y}h${(level * 220 + 1).toFixed(1)}" stroke="${color}" stroke-width="18"/><text x="715" y="${y + 5}" text-anchor="end">${number}</text>`;
+
+  // Drive
+
+  const driveForm = document.forms.drive;
+  let driveSound;
+  addPlayer(driveForm, (string, { amount, level }) => {
+    // The strings reach 0.5, so this makes the input level the loudest sample.
+    const dry = string.map(sample => sample * 2 * level);
+    const wet = dry.map(sample => rust.drive(sample, amount));
+    const levels = columns(wet), isCut = level => level >= 1;
+    const limits = [50, 160].map(middle => `<path d="M120 ${middle - 45}H700M120 ${middle + 45}H700" stroke="#ddd"/>`).join("");
+    timeline(driveForm, limits + laneName("Your string", 50) + bars(columns(dry), 50, "#999") +
+      laneName("You hear", 160) + bars(levels.map(level => isCut(level) ? null : level), 160, "#257de0") +
+      bars(levels.map(level => isCut(level) ? level : null), 160, "#f47230") +
+      `<text x="700" y="125" text-anchor="end" fill="#666">orange: cut off</text>`, 228);
+    return driveSound = { dry, wet };
+  }, (time, withEffect) => {
+    const { amount } = sliders(driveForm);
+    // Always start at the same point of the string's 436 samples long wave, so the picture stands still.
+    const first = Math.min(Math.floor(time * SAMPLE_RATE / 436) * 436, driveSound.dry.length - 960);
+    const input = driveSound.dry.subarray(first, first + 960);
+    const output = withEffect ? driveSound.wet.subarray(first, first + 960) : input;
+    const give = sample => withEffect ? rust.drive(sample, amount) : sample;
+    const y = sample => (120 - sample * 90).toFixed(1);
+    const curve = (from, to) => Array.from({ length: 101 }, (_, i) => from + (to - from) * i / 100)
+      .map(sample => `${(120 + sample * 90).toFixed(1)},${y(give(sample))}`).join(" ");
+    const line = samples => Array.from({ length: 480 }, (_, i) => `${(290 + i * 0.875).toFixed(1)},${y(samples[i * 2])}`).join(" ");
+    const cut = output.reduce((count, sample) => count + (Math.abs(sample) >= 1), 0) / output.length;
+    driveForm.querySelector(".moment").innerHTML =
+      `<path d="M30 120H210M120 30V210M290 30H710M290 120H710M290 210H710" stroke="#ddd"/>` +
+      `<text x="210" y="138" text-anchor="end" fill="#666">input</text><text x="126" y="24" fill="#666">output</text>` +
+      `<polyline points="${curve(-1, 1)}" stroke="#aaa"/>` +
+      `<polyline points="${curve(Math.min(...input), Math.max(...input))}" stroke="#f47230" style="stroke-width: 6"/>` +
+      `<polyline class="input" points="${line(input)}"/><polyline class="output" points="${line(output)}"/>` +
+      `<text x="290" y="20">20 ms of the sound</text><text x="710" y="20" text-anchor="end">${Math.round(cut * 100)} % cut off</text>`;
+  });
+
+  // Tremolo
+
+  const tremoloForm = document.forms.tremolo;
+  let tremoloVolume;
+  addPlayer(tremoloForm, (dry, { rate, depth }) => {
+    const wet = throughTremolo(dry, rate, depth);
+    tremoloVolume = throughTremolo(dry.map(() => 1), rate, depth);
+    const line = Array.from({ length: COLUMNS * 2 }, (_, i) => `${120 + i},${(115 - tremoloVolume[Math.floor(i * COLUMN / 2)] * 45).toFixed(1)}`);
+    timeline(tremoloForm, laneName("Your string", 28) + bars(columns(dry), 28, "#999") +
+      laneName("Volume", 92) + `<path d="M120 70H700M120 115H700" stroke="#ddd"/><polyline class="volume" points="${line.join(" ")}"/>` +
+      laneName("You hear", 155) + bars(columns(wet), 155, "#257de0"), 208);
+    return { dry, wet };
+  }, (time, withEffect) => {
+    const { rate } = sliders(tremoloForm);
+    // The phase is private in Rust, so work it out here, as process does.
+    const phase = time * rate % 1, dip = phase <= 0.5 ? phase * 2 : 2 * (1 - phase);
+    const volume = withEffect ? tremoloVolume[Math.min(Math.floor(time * SAMPLE_RATE), tremoloVolume.length - 1)] : 1;
+    const angle = (phase * 2 - 0.5) * Math.PI;
+    const x = (120 + 90 * Math.cos(angle)).toFixed(1), y = (120 + 90 * Math.sin(angle)).toFixed(1);
+    tremoloForm.querySelector(".moment").innerHTML =
+      `<circle cx="120" cy="120" r="90" fill="none" stroke="#ccc" stroke-width="2"/>` +
+      `<g text-anchor="middle" fill="#666"><text x="120" y="18">0</text><text x="120" y="230">0.5</text>` +
+      `<text x="165" y="100">quieter</text><text x="75" y="100">louder</text></g>` +
+      `<path d="M120 120L${x} ${y}" stroke="#257de0" stroke-width="4"/>` +
+      `<circle cx="${x}" cy="${y}" r="${(18 * Math.sqrt(volume)).toFixed(1)}" fill="#f47230"/>` +
+      meter(60, "phase", phase, "#999", phase.toFixed(2)) + meter(120, "dip", dip, "#999", dip.toFixed(2)) +
+      meter(180, "volume", volume, "#f47230", volume.toFixed(2));
+  });
+
+  // Delay
+
+  const PLATES = 16;
+  const delayForm = document.forms.delay;
+  let dryLevels, wetLevels;
+  const jump = addPlayer(delayForm, (dry, { rate, feedback }) => {
+    const delay = rust.delay_new(rate);
+    const wet = dry.map(sample => rust.delay_process(delay, sample, feedback));
     rust.delay_free(delay);
 
-    const samplesPerPlate = Math.round(seconds * SAMPLE_RATE / PLATES);
+    const samplesPerPlate = Math.round(SAMPLE_RATE / rate / PLATES);
     dryLevels = loudness(dry, samplesPerPlate);
     wetLevels = loudness(wet, samplesPerPlate);
 
-    const COLUMNS = 290, block = Math.floor(dry.length / COLUMNS);
-    const string = loudness(dry, block), shift = seconds * SAMPLE_RATE / block;
-    const echo = n => string.map((_, i) => (string[Math.round(i - n * shift)] ?? 0) * feedback ** n);
-    let svg = "";
-    [["Your string", string, "#999"], ["Echo 1", echo(1), "#f47230"], ["Echo 2", echo(2), "#f47230"],
-     ["Echo 3", echo(3), "#f47230"], ["You hear", loudness(wet, block), "#257de0"]].forEach(([name, levels, color], row) => {
-      const middle = row < 4 ? 28 + row * 50 : 245;
-      const bars = levels.slice(0, COLUMNS).map((level, i) => `M${120 + i * 2} ${(middle - level * 45 - 0.5).toFixed(1)}v${(level * 90 + 1).toFixed(1)}`).join("");
-      svg += `<text x="0" y="${middle + 4}">${name}</text><path d="${bars}" stroke="${color}" stroke-width="2"/>`;
-    });
-    for (let second = 0; second <= SECONDS; second++)
-      svg += `<text x="${120 + second * 116}" y="312" text-anchor="middle">${second} s</text>`;
-    byId("string").innerHTML = svg + `<path id="now" d="M0 0V296" stroke="#222" stroke-width="2"/>`;
-    show(position);
-  }
-
-  // Plates since the start. The small extra keeps rounding from landing one plate too early.
-  const visit = () => Math.min(wetLevels.length - 1,
-    Math.floor(position / delayForm.seconds.valueAsNumber * PLATES + 1e-6));
-
-  // Draws the moment `time`, in seconds.
-  function show(time) {
-    position = Math.min(time, SECONDS);
-    const seconds = delayForm.seconds.valueAsNumber, feedback = delayForm.feedback.valueAsNumber;
-    const now = visit(), current = now % PLATES;
+    const string = columns(dry), shift = SAMPLE_RATE / rate / COLUMN;
+    let svg = laneName("Your string", 28) + bars(string, 28, "#999");
+    for (let n = 1; n <= 3; n++) {
+      const echo = string.map((_, i) => (string[Math.round(i - n * shift)] ?? 0) * feedback ** n);
+      svg += laneName(`Echo ${n}`, 28 + n * 50) + bars(echo, 28 + n * 50, "#f47230");
+    }
+    timeline(delayForm, svg + laneName("You hear", 245) + bars(columns(wet), 245, "#257de0"), 312);
+    return { dry, wet };
+  }, (time, withEffect) => {
+    const { rate, feedback } = sliders(delayForm);
+    const now = visit(time, rate), current = now % PLATES;
     // The buffer is private in Rust, so work out here what process has put on each plate.
-    const putBack = visit => withDelay ? (wetLevels[visit] ?? 0) * feedback : 0;
+    const putBack = visit => withEffect ? (wetLevels[visit] ?? 0) * feedback : 0;
     const at = (plate, radius) => {
       const angle = (plate / PLATES * 2 - 0.5) * Math.PI;
-      return `${(120 + radius * Math.cos(angle)).toFixed(1)} ${(120 + radius * Math.sin(angle)).toFixed(1)}`;
+      return [120 + radius * Math.cos(angle), 120 + radius * Math.sin(angle)].map(n => n.toFixed(1));
     };
     const circle = (plate, radius, style) => {
-      const [x, y] = at(plate, 95).split(" ");
+      const [x, y] = at(plate, 95);
       return `<circle cx="${x}" cy="${y}" r="${radius}" ${style}/>`;
     };
 
     let svg = `<text x="120" y="117" text-anchor="middle">Round ${Math.floor(now / PLATES) + 1}</text>` +
-      `<text x="120" y="135" text-anchor="middle" fill="#666">${seconds} s each</text>` +
+      `<text x="120" y="135" text-anchor="middle" fill="#666">${(1 / rate).toFixed(2)} s each</text>` +
       `<path d="M${at(current, 40)}L${at(current, 74)}" stroke="#257de0" stroke-width="4"/>`;
     for (let plate = 0; plate < PLATES; plate++) {
       const age = (now - plate + PLATES) % PLATES || PLATES;
       svg += circle(plate, 16, plate === current ? `fill="white" stroke="#257de0" stroke-width="4"` : `fill="white" stroke="#ccc" stroke-width="2"`);
       svg += circle(plate, (16 * Math.sqrt(putBack(now - age))).toFixed(1), `fill="#f47230"`);
     }
+    delayForm.querySelector(".moment").innerHTML = svg +
+      meter(45, "Lies on this plate", putBack(now - PLATES), "#f47230") +
+      meter(90, "Comes from the string", dryLevels[now], "#999") +
+      meter(135, "You hear both", (withEffect ? wetLevels : dryLevels)[now], "#257de0") +
+      meter(180, "Goes back on the plate", putBack(now), "#f47230");
+  });
 
-    const heard = (withDelay ? wetLevels : dryLevels)[now];
-    [["Lies on this plate", putBack(now - PLATES), "#f47230"], ["Comes from the string", dryLevels[now], "#999"],
-     ["You hear both", heard, "#257de0"], ["Goes back on the plate", putBack(now), "#f47230"]].forEach(([name, level, color], row) => {
-      const y = 45 + row * 45;
-      svg += `<text x="290" y="${y + 5}">${name}</text><path d="M450 ${y}h${(level * 250 + 1).toFixed(1)}" stroke="${color}" stroke-width="18"/>`;
-    });
-    byId("plates").innerHTML = svg;
-    byId("now").setAttribute("transform", `translate(${120 + position * 116} 0)`);
+  // Plates since the start. The small extra keeps rounding from landing one plate too early.
+  function visit(time, rate) {
+    return Math.min(wetLevels.length - 1, Math.floor(time * rate * PLATES + 1e-6));
   }
-
-  function stop() {
-    source?.stop();
-    source = resume = undefined;
-    cancelAnimationFrame(frame);
-  }
-
-  function follow(clock) {
-    show(clock());
-    if (position < SECONDS) frame = requestAnimationFrame(() => follow(clock));
-    else resume = undefined;
-  }
-
-  function listen(delayed, from = 0) {
-    stop();
-    resume = () => listen(delayed, position);
-    withDelay = delayed;
-    audio ??= new AudioContext();
-    audio.resume();
-    const buffer = audio.createBuffer(1, wet.length, SAMPLE_RATE);
-    buffer.copyToChannel(delayed ? wet : strings[byId("playing").value], 0);
-    source = audio.createBufferSource();
-    source.buffer = buffer;
-    const volume = audio.createGain(), start = audio.currentTime + 0.05 - from;
-    source.connect(volume).connect(audio.destination);
-    // Fade out, so loud echoes do not end with a click.
-    volume.gain.value = VOLUME;
-    volume.gain.setValueAtTime(VOLUME, start + SECONDS - 0.1);
-    volume.gain.linearRampToValueAtTime(0, start + SECONDS);
-    source.start(start + from, from);
-    follow(() => Math.max(from, audio.currentTime - start));
-  }
-
-  function slowMotion(from = 0) {
-    stop();
-    resume = () => slowMotion(position);
-    withDelay = true;
-    const start = performance.now();
-    follow(() => from + (performance.now() - start) / 1000 / 10);
-  }
-
-  byId("wet").onclick = () => listen(true);
-  byId("dry").onclick = () => listen(false);
-  byId("slow").onclick = () => slowMotion();
-  byId("step").onclick = () => {
-    stop();
-    withDelay = true;
-    show((visit() + 1) * delayForm.seconds.valueAsNumber / PLATES);
-  };
-  byId("stop").onclick = stop;
-  byId("playing").oninput = () => { position = 0; };
-  delayForm.addEventListener("input", drawString);
-  // The sound changes when the slider is let go. Restarting it on every small move would crackle.
-  delayForm.addEventListener("change", () => resume?.());
-  drawString();
+  document.getElementById("step").onclick = () => jump(time => {
+    const { rate } = sliders(delayForm);
+    return (visit(time, rate) + 1) / rate / PLATES;
+  });
 </script>
 </html>
