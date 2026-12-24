@@ -6,8 +6,25 @@
 <style>
   body { max-width: 760px; margin: 2rem auto; padding: 0 1rem; font-family: sans-serif; line-height: 1.5; color: #222; background: white; }
   form { margin-bottom: 3rem; }
-  label { display: grid; grid-template-columns: 7rem 1fr 4.5rem; gap: 1rem; margin: .5rem 0; }
+  .panel { padding: .75rem 0; background: white; border-bottom: 1px solid #ddd; }
+  .knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem 2rem; }
+  .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+  /* The controls stay in view next to the picture you are looking at. */
+  @media (min-width: 600px) and (min-height: 600px) { .panel { position: sticky; top: -1px; } }
+  label { display: grid; grid-template-columns: 1fr auto; align-items: center; }
+  input { font: inherit; accent-color: #257de0; }
+  input[type=range] { grid-area: 2 / 1 / 3 / 3; width: 100%; margin: .25rem 0; }
+  input[type=number] { width: 4.5rem; padding: 0 .25rem; text-align: right; border: 1px solid #ccc; border-radius: 6px; }
+  button, select { font: inherit; font-size: .9rem; padding: .4rem .9rem; color: #222; background-color: white; border: 1px solid #ccc; border-radius: 8px; cursor: pointer; }
+  button:hover, select:hover { border-color: #257de0; }
+  button[name=wet] { color: white; background-color: #257de0; border-color: #257de0; }
+  button[name=wet]:hover { background-color: #1c69c0; }
+  select { appearance: none; padding-right: 2.2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23257de0' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; }
+  :focus-visible { outline: 2px solid #257de0; outline-offset: 2px; }
+  :focus:not(:focus-visible) { outline: none; }
   svg, img { width: 100%; font-size: 13px; }
+  .timeline { overflow: visible; cursor: ew-resize; touch-action: pan-y; user-select: none; }
+  .photo { height: auto; margin-bottom: 1rem; border-radius: 8px; }
   td, th { padding: .2rem 1.5rem .2rem 0; text-align: left; }
   polyline { fill: none; stroke-width: 2; }
   .input { stroke: #999; } .output { stroke: #257de0; } .volume { stroke: #f47230; }
@@ -15,67 +32,93 @@
 
 <h1>pedal-rs effects</h1>
 <p>Move the sliders to see what each effect does to a sound wave, also while a string is playing. The waves are calculated by the same Rust code that runs on the pedal.</p>
+<p>Slow motion stretches the time but keeps the pitch, so you hear the moment that the pictures show. Drag the black bar to any moment, forwards or backwards, and hold it there to keep hearing it.</p>
 
 <form id="drive">
   <h2>Drive</h2>
   <p>Makes the wave taller and cuts off everything beyond 1.0 and -1.0. The flat tops are the distortion you hear.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Amount <input type="range" name="amount" min="0" max="1" step="0.01" value="1"><output></output></label>
+      <label>Input level <input type="range" name="level" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the drive"></svg>
 
   <h3>With a guitar string</h3>
   <p>The string is loudest right after the pluck, so that is where the drive cuts off the most. The left picture shows which output your code gives for each input. Its orange part is what the string uses right now: when it reaches the flat ends, the wave on the right gets flat tops.</p>
-  <label>Amount <input type="range" name="amount" min="0" max="1" step="0.01" value="1"><output></output></label>
-  <label>Input level <input type="range" name="level" min="0" max="1" step="0.01" value="0.8"><output></output></label>
-  <span class="controls"></span>
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="Which output belongs to each input, and 20 ms of the sound before and after the drive"></svg>
-  <svg class="timeline" viewBox="0 0 720 240" role="img" aria-label="The string before and after the drive over 5 seconds"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 240" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string before and after the drive over 5 seconds"></svg>
 </form>
 
 <form id="tremolo">
   <h2>Tremolo</h2>
   <p>Makes the sound quieter and louder in a steady rhythm. The shape of the wave stays the same.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Rate in Hz <input type="range" name="rate" min="0.5" max="10" step="0.5" value="3"><output></output></label>
+      <label>Depth <input type="range" name="depth" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the tremolo"></svg>
 
   <h3>With a guitar string</h3>
   <p>The hand is <code>phase</code>: it goes round once per cycle. On the way down <code>dip</code> grows and the sound gets quieter, on the way up it gets louder again. At the top the phase jumps from 1 to 0, but the volume does not jump.</p>
-  <label>Rate in Hz <input type="range" name="rate" min="0.5" max="10" step="0.5" value="3"><output></output></label>
-  <label>Depth <input type="range" name="depth" min="0" max="1" step="0.01" value="0.8"><output></output></label>
-  <span class="controls"></span>
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The phase as the hand of a clock, with the dip and the volume it leads to"></svg>
-  <svg class="timeline" viewBox="0 0 720 220" role="img" aria-label="The string, the volume and what you hear over 5 seconds"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 220" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, the volume and what you hear over 5 seconds"></svg>
 </form>
 
 <form id="delay">
   <h2>Delay</h2>
   <p>Repeats the sound after a while, like an echo. Each repeat is quieter than the one before.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Time in ms <input type="range" name="ms" min="1" max="2000" value="440"><input type="number" min="1" max="2000" aria-label="Time in ms, exact"></label>
+      <label>Feedback <input type="range" name="feedback" min="0" max="0.9" step="0.01" value="0.6"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="0.4"><output></output></label>
+    </div>
+    <div class="buttons">
+      <button type="button" id="step">Next plate</button>
+    </div>
+  </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the delay"></svg>
 
   <h3>With a guitar string</h3>
-  <p>The ring is the delay's buffer, drawn as 16 plates. The time is how long the hand needs for one round, and so the time between two echoes. At each plate you hear what lies there plus the string, and the sum goes back on the plate, quieter. A held note is still ringing in the next round, so its echoes pile up. Below about 30 ms you no longer hear single echoes: they become a tone.</p>
-  <label>Time in ms <input type="range" name="ms" min="1" max="2000" value="440"><input type="number" min="1" max="2000" aria-label="Time in ms, exact"></label>
-  <label>Feedback <input type="range" name="feedback" min="0" max="0.9" step="0.01" value="0.6"><output></output></label>
-  <span class="controls"></span>
-  <button type="button" id="step">Next plate</button>
-  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The plates of the delay, the plate in use, and how loud the sound on it is"></svg>
-  <svg class="timeline" viewBox="0 0 720 320" role="img" aria-label="The string, its first three echoes, and all of them added up"></svg>
+  <p>The ring is the delay's buffer, drawn as 16 plates. The time is how long the hand needs for one round, and so the time between two echoes. At each plate you hear what lies there plus the string, and the sum goes back on the plate, quieter. The fuller a plate, the louder the sound on it. The dashed circle shows how full it was one round earlier. A held note is still ringing in the next round, so its echoes pile up. Below about 30 ms you no longer hear single echoes: they become a tone.</p>
+  <svg class="moment" viewBox="0 0 720 300" role="img" aria-label="The plates of the delay, the plate in use, and how loud the sound on it is"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 320" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, its first three echoes, and all of them added up"></svg>
 </form>
 
 <form id="flanger">
   <h2>Flanger</h2>
   <p>Adds a copy of the sound that is 1 to 5 ms late. That is too short to hear as an echo. Instead, the copy makes some tones louder and others quieter, and because its delay keeps changing, so do the tones. For the tone in this picture, a copy that is 1 ms late makes it louder, and one that is 5 ms late cancels it.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Rate in Hz <input type="range" name="rate" min="0.05" max="2" step="0.05" value="0.5"><output></output></label>
+      <label>Depth <input type="range" name="depth" min="0" max="1" step="0.01" value="1"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the flanger"></svg>
 
   <h3>With a guitar string</h3>
   <p>The hand is <code>phase</code>, as in the tremolo. Here it moves <code>sweep</code>, and with it the delay. The wave on the right is what the buffer remembers: the last 5 ms, with the newest sample at the right end. The orange dot is the copy. It slides back into the past and returns, and you hear the newest sample plus the copy.</p>
-  <label>Rate in Hz <input type="range" name="rate" min="0.05" max="2" step="0.05" value="0.5"><output></output></label>
-  <label>Depth <input type="range" name="depth" min="0" max="1" step="0.01" value="1"><output></output></label>
-  <span class="controls"></span>
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The phase as the hand of a clock, and the last 5 ms of the sound with the place the copy is taken from"></svg>
-  <svg class="timeline" viewBox="0 0 720 220" role="img" aria-label="The string, the delay of the copy and what you hear over 5 seconds"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 220" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, the delay of the copy and what you hear over 5 seconds"></svg>
 </form>
 
 <section id="electronics">
   <h2>Electronics</h2>
   <p>On the ESP32, each effect has a button that turns it on and off, and an LED that is lit while it is on.</p>
+  <img class="photo" src="breadboard.jpg" width="1520" height="855" loading="lazy" alt="The real breadboard with the four LEDs and buttons, wired to the ESP32 beside it.">
   <img src="breadboard.svg" alt="Breadboard with four buttons, four LEDs and four resistors. The table below lists the pins.">
   <table>
     <tr><th>Effect</th><th>Button</th><th>LED</th><th>Colour</th></tr>
@@ -181,23 +224,32 @@
 
   // A plucked string: a burst of noise goes round and round and gets softer each time.
   // That is a very short delay, too.
-  function pluck(out, start, seconds, hz) {
+  const bursts = {};
+  function burst(hz) {
     let ring = Array.from({ length: Math.round(SAMPLE_RATE / hz) }, () => Math.random() - 0.5);
     // Smooth the noise, or it hisses, and bring its loudest sample to 0.5.
     for (let i = 0; i < 100; i++) ring = ring.map((sample, i) => (sample + ring[(i + 1) % ring.length]) / 2);
     const average = ring.reduce((sum, sample) => sum + sample) / ring.length;
     const loudest = Math.max(...ring.map(sample => Math.abs(sample - average)));
-    ring = ring.map(sample => (sample - average) / loudest / 2);
-    const first = Math.round(start * SAMPLE_RATE), length = seconds * SAMPLE_RATE, fade = 0.03 * SAMPLE_RATE;
+    return ring.map(sample => (sample - average) / loudest / 2);
+  }
+  function pluck(out, start, seconds, hz) {
+    // Keep the burst, so the string sounds the same after every move of a slider.
+    const ring = [...bursts[hz] ??= burst(hz)];
+    const first = Math.round(start * SAMPLE_RATE), length = Math.round(seconds * SAMPLE_RATE), fade = 0.03 * SAMPLE_RATE;
     for (let i = 0; i < length; i++) {
       const here = i % ring.length;
       out[first + i] = ring[here] * Math.min(1, (length - i) / fade);
       ring[here] = 0.499 * (ring[here] + ring[(here + 1) % ring.length]);
     }
   }
-  const strings = { held: new Float32Array(SECONDS * SAMPLE_RATE), riff: new Float32Array(SECONDS * SAMPLE_RATE) };
-  pluck(strings.held, 0, 2, 110);
-  [110, 130.8, 146.8, 164.8].forEach((hz, i) => pluck(strings.riff, i * 0.3, 0.25, hz));
+  // All notes together last `seconds`.
+  function string(playing, seconds) {
+    const out = new Float32Array(SECONDS * SAMPLE_RATE);
+    const notes = playing === "held" ? [110] : [110, 130.8, 146.8, 164.8], each = seconds / notes.length;
+    notes.forEach((hz, i) => pluck(out, i * each, each, hz));
+    return out;
+  }
 
   // The loudest sample of each part of the sound.
   const loudness = (samples, block) => Array.from({ length: Math.floor(samples.length / block) }, (_, i) =>
@@ -212,41 +264,99 @@
   function timeline(form, svg, bottom) {
     for (let second = 0; second <= SECONDS; second++)
       svg += `<text x="${120 + second * 116}" y="${bottom}" text-anchor="middle">${second} s</text>`;
-    form.querySelector(".timeline").innerHTML = svg + `<path class="now" d="M0 0V${bottom - 16}" stroke="#222" stroke-width="2"/>`;
+    form.querySelector(".timeline").innerHTML = svg + `<g class="now"><path d="M0 0V${bottom - 16}" stroke="#222" stroke-width="2"/><circle r="7" fill="#222"/></g>`;
   }
   const sliders = form => Object.fromEntries([...form.querySelectorAll("input[type=range]")].map(slider => [slider.name, slider.valueAsNumber]));
 
   let audio, stopPlaying = () => {};
 
+  // Plays the sound at any speed, also backwards or standing still, without changing its pitch:
+  // many short pieces of 40 ms overlap, each from around the moment that `momentAt` gives.
+  // Returns a function that adds the pieces for the next `ahead` seconds. Call it again and again.
+  const HALF = 960, FADE = Float32Array.from({ length: 65 }, (_, i) => Math.sin(i / 64 * Math.PI) ** 2);
+  function stretch(buffer, output, momentAt, ahead) {
+    const samples = buffer.getChannelData(0), half = HALF / SAMPLE_RATE;
+    let next = audio.currentTime + 0.02, previous;
+
+    // Near `wanted`, finds the piece that continues the wave of the previous one best.
+    // Otherwise the pieces would cancel each other.
+    function fitting(wanted) {
+      if (previous === undefined) return wanted;
+      let best = wanted, bestMatch = 0;
+      for (let first = Math.max(0, wanted - 230); first <= wanted + 230; first += 2) {
+        let match = 0, energy = 1e-9;
+        for (let i = 0; i < HALF; i += 4) {
+          const sample = samples[first + i] ?? 0;
+          match += sample * (samples[previous + HALF + i] ?? 0);
+          energy += sample * sample;
+        }
+        match /= Math.sqrt(energy);
+        if (match > bestMatch) [best, bestMatch] = [first, match];
+      }
+      return best;
+    }
+
+    return () => {
+      // After a pause, for example in another tab, go on from now.
+      next = Math.max(next, audio.currentTime);
+      while (next < audio.currentTime + ahead) {
+        // The middle of the piece is the moment the pictures show then.
+        const middle = momentAt(next + half) * SAMPLE_RATE;
+        previous = fitting(Math.max(0, Math.round(middle) - HALF));
+        const piece = audio.createBufferSource(), fade = audio.createGain();
+        piece.buffer = buffer;
+        fade.gain.value = 0;
+        fade.gain.setValueCurveAtTime(FADE, next, 2 * half);
+        piece.connect(fade).connect(output);
+        piece.start(next, previous / SAMPLE_RATE, 2 * half);
+        next += half;
+      }
+    };
+  }
+
   // Lets a form play the string, with its pictures in step with the sound.
   // `update` runs the effect, draws the timeline and returns the sound without and with the effect.
   // `show` draws one moment, given in seconds. `slowness` is how much slower slow motion is.
   function addPlayer(form, update, show, slowness = () => 10) {
-    form.querySelector(".controls").innerHTML = `
+    form.querySelector(".buttons").insertAdjacentHTML("afterbegin", `
       <select name="playing" aria-label="What is played">
-        <option value="held">One note, held for 2 seconds</option>
-        <option value="riff">Four short notes</option>
+        <option value="held">One note</option>
+        <option value="riff">Four notes</option>
+      </select>
+      <select name="speed" aria-label="Speed">
+        <option value="full">Full speed</option>
+        <option value="slow">Slow motion</option>
       </select>
       <button type="button" name="wet">Play with ${form.id}</button>
-      <button type="button" name="dry">Play without ${form.id}</button>
-      <button type="button" name="slow">Slow motion, no sound</button>
-      <button type="button" name="stop">Stop</button>`;
-    let sound, source, frame, resume, withEffect = true, position = 0;
+      <button type="button" name="dry">Without ${form.id}</button>
+      <button type="button" name="stop">Stop</button>`);
+    const bar = form.querySelector(".timeline");
+    let sound, volume, frame, resume, withEffect = true, position = 0;
+    // Where the bar was put, and so where playing starts. While it is held: whether the sound was playing before.
+    let place = 0, held;
 
     function draw(time) {
-      position = Math.min(time, SECONDS);
+      position = Math.max(0, Math.min(time, SECONDS));
+      bar.ariaValueNow = position.toFixed(2);
       show(position, withEffect);
       form.querySelector(".now").setAttribute("transform", `translate(${120 + position * 116} 0)`);
     }
 
     function recalculate() {
-      sound = update(strings[form.playing.value], sliders(form));
+      const values = sliders(form);
+      sound = update(string(form.playing.value, values.length), values);
       draw(position);
     }
 
     function stop() {
-      source?.stop();
-      source = resume = undefined;
+      if (volume) {
+        // A short fade, because a sudden end clicks.
+        const old = volume;
+        old.gain.cancelScheduledValues(0);
+        old.gain.setTargetAtTime(0, audio.currentTime, 0.01);
+        setTimeout(() => old.disconnect(), 100);
+      }
+      volume = resume = held = undefined;
       cancelAnimationFrame(frame);
     }
 
@@ -263,37 +373,82 @@
       else resume = undefined;
     }
 
-    function listen(effect, from = 0) {
+    // Opens the way to the speakers and returns the sound to send there.
+    function open(effect) {
       begin(effect);
-      resume = () => listen(effect, position);
       audio ??= new AudioContext();
       audio.resume();
-      const buffer = audio.createBuffer(1, SECONDS * SAMPLE_RATE, SAMPLE_RATE);
-      buffer.copyToChannel(effect ? sound.wet : sound.dry, 0);
-      source = audio.createBufferSource();
-      source.buffer = buffer;
-      const volume = audio.createGain(), start = audio.currentTime + 0.05 - from;
-      source.connect(volume).connect(audio.destination);
-      // Fade out, so loud echoes do not end with a click.
+      const samples = effect ? sound.wet : sound.dry;
+      const buffer = audio.createBuffer(1, samples.length, SAMPLE_RATE);
+      buffer.copyToChannel(samples, 0);
+      volume = audio.createGain();
       volume.gain.value = VOLUME;
-      volume.gain.setValueAtTime(VOLUME, start + SECONDS - 0.1);
-      volume.gain.linearRampToValueAtTime(0, start + SECONDS);
-      source.start(start + from, from);
-      follow(() => Math.max(from, audio.currentTime - start));
+      volume.connect(audio.destination);
+      return buffer;
     }
 
-    function slowMotion(from = 0) {
-      begin(true);
-      resume = () => slowMotion(position);
-      const start = performance.now(), slower = slowness(sliders(form));
-      follow(() => from + (performance.now() - start) / 1000 / slower);
+    function listen(effect, from = place < SECONDS ? place : 0) {
+      const buffer = open(effect);
+      resume = () => listen(effect, position);
+      const slower = form.speed.value === "slow" ? slowness(sliders(form)) : 1;
+      const start = audio.currentTime + 0.05 - from * slower, end = start + SECONDS * slower;
+      // Fade out, so loud echoes do not end with a click.
+      volume.gain.setValueAtTime(VOLUME, end - 0.1);
+      volume.gain.linearRampToValueAtTime(0, end);
+      const time = () => Math.max(from, (audio.currentTime - start) / slower);
+      if (slower === 1) {
+        const source = audio.createBufferSource();
+        source.buffer = buffer;
+        source.connect(volume);
+        source.start(start + from, from);
+        follow(time);
+      } else {
+        const addSound = stretch(buffer, volume, when => (when - start) / slower, 0.2);
+        follow(() => { addSound(); return time(); });
+      }
     }
 
+    // Holds the bar at a moment and plays the sound around it.
+    function hold(time) {
+      if (held === undefined) {
+        const wasPlaying = resume !== undefined;
+        const addSound = stretch(open(withEffect), volume, () => position, 0.06);
+        held = wasPlaying;
+        const sounding = () => { addSound(); frame = requestAnimationFrame(sounding); };
+        frame = requestAnimationFrame(sounding);
+      }
+      draw(time);
+    }
+
+    function letGo() {
+      if (held === undefined) return;
+      const wasPlaying = held;
+      stop();
+      place = position;
+      if (wasPlaying && position < SECONDS) listen(withEffect, position);
+    }
+
+    const pointed = event => {
+      const { left, width } = bar.getBoundingClientRect();
+      return ((event.clientX - left) / width * 720 - 120) / 116;
+    };
+    bar.onpointerdown = event => {
+      if (event.button !== 0) return;
+      bar.setPointerCapture(event.pointerId);
+      hold(pointed(event));
+    };
+    bar.onpointermove = event => { if (bar.hasPointerCapture(event.pointerId)) hold(pointed(event)); };
+    bar.onlostpointercapture = bar.onkeyup = bar.onblur = letGo;
+    bar.onkeydown = event => {
+      const time = { ArrowLeft: position - 0.05, ArrowRight: position + 0.05, Home: 0, End: SECONDS }[event.key];
+      if (time === undefined) return;
+      event.preventDefault();
+      hold(time);
+    };
     form.wet.onclick = () => listen(true);
     form.dry.onclick = () => listen(false);
-    form.slow.onclick = () => slowMotion();
     form.stop.onclick = stop;
-    form.playing.oninput = () => { position = 0; };
+    form.playing.oninput = () => { position = place = 0; };
     form.addEventListener("input", recalculate);
     // The sound changes when the slider is let go. Restarting it on every small move would crackle.
     form.addEventListener("change", () => resume?.());
@@ -304,6 +459,7 @@
       stop();
       withEffect = true;
       draw(next(position));
+      place = position;
     };
   }
 
@@ -379,7 +535,7 @@
 
   const PLATES = 16;
   const delayForm = document.forms.delay;
-  let dryLevels, wetLevels;
+  let dryLevels, wetLevels, loudest;
   const jump = addPlayer(delayForm, (dry, { ms, feedback }) => {
     const delay = rust.delay_new(ms);
     const wet = dry.map(sample => rust.delay_process(delay, sample, feedback));
@@ -388,6 +544,7 @@
     const samplesPerPlate = ms / 1000 * SAMPLE_RATE / PLATES;
     dryLevels = loudness(dry, samplesPerPlate);
     wetLevels = loudness(wet, samplesPerPlate);
+    loudest = Math.max(...wetLevels);
 
     const string = columns(dry), shift = ms / 1000 * SAMPLE_RATE / COLUMN;
     let svg = laneName("Your string", 28) + bars(string, 28, "#999");
@@ -404,26 +561,30 @@
     const putBack = visit => withEffect ? (wetLevels[visit] ?? 0) * feedback : 0;
     const at = (plate, radius) => {
       const angle = (plate / PLATES * 2 - 0.5) * Math.PI;
-      return [120 + radius * Math.cos(angle), 120 + radius * Math.sin(angle)].map(n => n.toFixed(1));
+      return [145 + radius * Math.cos(angle), 150 + radius * Math.sin(angle)].map(n => n.toFixed(1));
     };
     const circle = (plate, radius, style) => {
-      const [x, y] = at(plate, 95);
+      const [x, y] = at(plate, 118);
       return `<circle cx="${x}" cy="${y}" r="${radius}" ${style}/>`;
     };
 
-    let svg = `<text x="120" y="117" text-anchor="middle">Round ${Math.floor(now / PLATES) + 1}</text>` +
-      `<text x="120" y="135" text-anchor="middle" fill="#666">${ms} ms each</text>` +
-      `<path d="M${at(current, 40)}L${at(current, 74)}" stroke="#257de0" stroke-width="4"/>`;
+    // The loudest sound fills a plate completely, so the differences between rounds are easy to see.
+    const fill = visit => 20 * putBack(visit) / (loudest * feedback || 1);
+
+    let svg = `<text x="145" y="147" text-anchor="middle">Round ${Math.floor(now / PLATES) + 1}</text>` +
+      `<text x="145" y="165" text-anchor="middle" fill="#666">${ms} ms each</text>` +
+      `<path d="M${at(current, 50)}L${at(current, 92)}" stroke="#257de0" stroke-width="4"/>`;
     for (let plate = 0; plate < PLATES; plate++) {
       const age = (now - plate + PLATES) % PLATES || PLATES;
-      svg += circle(plate, 16, plate === current ? `fill="white" stroke="#257de0" stroke-width="4"` : `fill="white" stroke="#ccc" stroke-width="2"`);
-      svg += circle(plate, (16 * Math.sqrt(putBack(now - age))).toFixed(1), `fill="#f47230"`);
+      svg += circle(plate, 21, plate === current ? `fill="white" stroke="#257de0" stroke-width="4"` : `fill="white" stroke="#ccc" stroke-width="2"`);
+      svg += circle(plate, fill(now - age).toFixed(1), `fill="#f47230"`);
+      svg += circle(plate, fill(now - age - PLATES).toFixed(1), `fill="none" stroke="#222" stroke-dasharray="3 3"`);
     }
     delayForm.querySelector(".moment").innerHTML = svg +
-      meter(45, "Lies on this plate", putBack(now - PLATES), "#f47230") +
-      meter(90, "Comes from the string", dryLevels[now], "#999") +
-      meter(135, "You hear both", (withEffect ? wetLevels : dryLevels)[now], "#257de0") +
-      meter(180, "Goes back on the plate", putBack(now), "#f47230");
+      meter(60, "Lies on this plate", putBack(now - PLATES), "#f47230") +
+      meter(120, "Comes from the string", dryLevels[now], "#999") +
+      meter(180, "You hear both", (withEffect ? wetLevels : dryLevels)[now], "#257de0") +
+      meter(240, "Goes back on the plate", putBack(now), "#f47230");
   }, ({ ms }) => Math.max(10, 2000 / ms)); // a round takes at least 2 seconds
 
   // Plates since the start. The small extra keeps rounding from landing one plate too early.
