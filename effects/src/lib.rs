@@ -27,9 +27,16 @@ impl Tremolo {
 
     /// Call once per sample. `depth` goes from 0.0 (no effect) to 1.0 (down to silence).
     pub fn process(&mut self, sample: f32, depth: f32) -> f32 {
-        // Exercise 2: make the tests below pass. Until then the sound does not change.
-        let _ = (depth, self.rate_hz, self.phase, SAMPLE_RATE);
-        sample
+        self.phase += self.rate_hz / SAMPLE_RATE;
+        if self.phase >= 1.0 {
+            self.phase = 0.0
+        }
+        let dip = if self.phase <= 0.5 {
+            self.phase * 2.0
+        } else {
+            2.0 * (1.0 - self.phase)
+        };
+        sample * (1.0 - depth * dip)
     }
 }
 

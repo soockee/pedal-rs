@@ -34,6 +34,8 @@ VS Code runs on Windows, while Rust and its extensions run in the container.
 
 rust-analyzer needs a few minutes the first time, because it compiles ESP-IDF once for itself. If opening hangs at "Starting container" for more than a minute, close the window and reopen the folder in the container: the second try finds the container already running.
 
+To run tests, click **Run Test** above a test, or open the Testing panel (flask icon) and run `effects`. Do not use "run all" there: it also tries to test the firmware, which only runs on the ESP32. **Debug** above a test stops at your breakpoints.
+
 Flash and monitor from a PowerShell window on Windows, because the container cannot reach the USB port.
 
 ## Learning Rust: the exercises
@@ -41,8 +43,8 @@ Flash and monitor from a PowerShell window on Windows, because the container can
 The effects are in [effects/src/lib.rs](effects/src/lib.rs) and are written as exercises. The tests describe what each one must do.
 
 1. **Drive**: done.
-2. **Tremolo** (next): `esp32.ps1 test` shows three failing tests. Change `process` until its tests pass.
-3. Delay
+2. **Tremolo**: done.
+3. **Delay** (next)
 4. A chain of all three
 
 ## See what the effects do
