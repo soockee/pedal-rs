@@ -13,7 +13,7 @@
   },
   "customizations": {
     "vscode": {
-      "extensions": ["rust-lang.rust-analyzer", "tamasfe.even-better-toml"],
+      "extensions": ["rust-lang.rust-analyzer", "vadimcn.vscode-lldb", "tamasfe.even-better-toml"],
       "settings": {
         // The version in the image matches its Rust. The one in the extension is too new for it.
         "rust-analyzer.server.path": "/usr/local/bin/rust-analyzer",

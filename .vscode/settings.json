@@ -1,4 +1,6 @@
 {
   // The extension sends "never", but the older rust-analyzer in the image only knows true and false.
-  "rust-analyzer.inlayHints.implicitDrops.enable": false
+  "rust-analyzer.inlayHints.implicitDrops.enable": false,
+  // Shows the tests in the Testing panel (flask icon).
+  "rust-analyzer.testExplorer": true
 }
