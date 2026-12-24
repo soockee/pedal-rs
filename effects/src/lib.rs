@@ -5,8 +5,7 @@ const SAMPLE_RATE: f32 = 48_000.0;
 
 /// Distorts a sample. `amount` goes from 0.0 (clean) to 1.0 (heavy).
 pub fn drive(sample: f32, amount: f32) -> f32 {
-    let r = sample * (1.0 + amount);
-    r.clamp(-1.0, 1.0)
+    (sample * (1.0 + amount)).clamp(-1.0, 1.0)
 }
 
 /// Makes the sound get quieter and louder over and over.
@@ -60,14 +59,81 @@ impl Delay {
 
     /// Call once per sample. `feedback` goes from 0.0 (no echo) to 1.0 (echoes never fade).
     pub fn process(&mut self, sample: f32, feedback: f32) -> f32 {
-        let r = self.buffer[self.position];
-        let acc = (sample + r).clamp(-1.0, 1.0);
-        self.buffer[self.position] = acc * feedback;
+        let echo = self.buffer[self.position];
+        let output = (sample + echo).clamp(-1.0, 1.0);
+        self.buffer[self.position] = output * feedback;
         self.position += 1;
         if self.position >= self.buffer.len() {
             self.position = 0
         }
-        acc
+        output
+    }
+}
+
+/// Mixes the sound with a copy whose delay slowly glides back and forth.
+pub struct Flanger {
+    /// How many times per second the delay glides from short to long and back.
+    rate_hz: f32,
+    /// Where we are in the current cycle: 0.0 is the start, 1.0 is the end.
+    phase: f32,
+    /// The last samples, enough for the longest delay.
+    buffer: Vec<f32>,
+    /// The place in the buffer that is written next.
+    position: usize,
+}
+
+impl Flanger {
+    /// The shortest and the longest delay in samples: 1 ms and 5 ms.
+    const SHORTEST: f32 = 48.0;
+    const LONGEST: f32 = 240.0;
+
+    pub fn new(rate_hz: f32) -> Self {
+        Self {
+            rate_hz,
+            phase: 0.0,
+            // Two spare places, so that the longest delay never reaches the newest sample.
+            buffer: vec![0.0; Self::LONGEST as usize + 2],
+            position: 0,
+        }
+    }
+
+    /// Changes the rate while playing, without a click.
+    pub fn set_rate(&mut self, rate_hz: f32) {
+        self.rate_hz = rate_hz;
+    }
+
+    /// Call once per sample. `depth` goes from 0.0 (no copy) to 1.0 (copy as loud as the sound).
+    pub fn process(&mut self, sample: f32, depth: f32) -> f32 {
+        self.phase += self.rate_hz / SAMPLE_RATE;
+        if self.phase >= 1.0 {
+            self.phase = 0.0
+        }
+
+        let sweep = if self.phase <= 0.5 {
+            self.phase * 2.0
+        } else {
+            2.0 * (1.0 - self.phase)
+        };
+
+        let delay_in_samples = Self::SHORTEST + sweep * (Self::LONGEST - Self::SHORTEST);
+
+        let fraction = delay_in_samples % 1.0;
+        // The delay usually falls between two samples, so blend both neighbours.
+        let older_index = (self.position + self.buffer.len() - delay_in_samples.ceil() as usize)
+            % self.buffer.len();
+        let newer_index = (self.position + self.buffer.len() - delay_in_samples.floor() as usize)
+            % self.buffer.len();
+
+        let copy =
+            self.buffer[older_index] * fraction + self.buffer[newer_index] * (1.0 - fraction);
+
+        let output = (sample + (copy * depth)).clamp(-1.0, 1.0);
+        self.buffer[self.position] = sample;
+        self.position += 1;
+        if self.position >= self.buffer.len() {
+            self.position = 0
+        }
+        output
     }
 }
 
@@ -244,6 +310,93 @@ mod delay_tests {
         for sample in [0.9, -0.9] {
             let mut delay = Delay::new(10.0);
             assert!((0..5000).all(|_| delay.process(sample, 0.9).abs() <= 1.0));
+        }
+    }
+}
+
+#[cfg(test)]
+mod flanger_tests {
+    use super::*;
+
+    /// The delay of the copy, in samples, for each moment of one second at 2 Hz.
+    /// The input rises steadily, so how far the copy lags behind shows its delay.
+    fn delays() -> Vec<f32> {
+        let mut flanger = Flanger::new(2.0);
+        let input = |i: usize| i as f32 / 96_000.0;
+        (0..48_000)
+            .map(|i| {
+                let copy = flanger.process(input(i), 1.0) - input(i);
+                (input(i) - copy) * 96_000.0
+            })
+            .collect()
+    }
+
+    /// One short click of 0.8, then silence.
+    fn click(depth: f32) -> Vec<f32> {
+        let mut flanger = Flanger::new(0.5);
+        (0..2000)
+            .map(|i| flanger.process(if i == 0 { 0.8 } else { 0.0 }, depth))
+            .collect()
+    }
+
+    #[test]
+    fn no_depth_changes_nothing() {
+        let out = click(0.0);
+        assert_eq!(out[0], 0.8);
+        assert!(out[1..].iter().all(|out| *out == 0.0));
+    }
+
+    #[test]
+    fn the_original_sound_comes_through_at_once() {
+        assert!((click(0.5)[0] - 0.8).abs() < 0.001);
+    }
+
+    #[test]
+    fn one_copy_comes_after_the_shortest_delay() {
+        let out = click(0.5);
+        // The copy may be shared by two neighbouring samples.
+        let copy: f32 = out[46..52].iter().sum();
+        assert!((copy - 0.4).abs() < 0.01, "expected 0.4, got {copy}");
+        let rest = out[1..46].iter().chain(&out[52..]);
+        assert!(
+            rest.into_iter().all(|out| *out == 0.0),
+            "more than one copy"
+        );
+    }
+
+    #[test]
+    fn the_delay_goes_from_short_to_long_and_back() {
+        let delays = delays();
+        // At 2 Hz, one cycle is 24,000 samples.
+        for (moment, expected) in [
+            (6_000, 144.0),
+            (12_000, 240.0),
+            (18_000, 144.0),
+            (24_000, 48.0),
+            (36_000, 240.0),
+        ] {
+            let delay = delays[moment];
+            assert!(
+                (delay - expected).abs() < 2.0,
+                "sample {moment}: expected a delay of {expected}, got {delay}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_delay_glides_without_steps() {
+        // At the very start, the copy still comes from the empty buffer.
+        for (i, pair) in delays().windows(2).enumerate().skip(300) {
+            let step = (pair[1] - pair[0]).abs();
+            assert!(step < 0.1, "the delay jumps by {step} at sample {i}");
+        }
+    }
+
+    #[test]
+    fn never_gets_too_loud() {
+        for sample in [0.9, -0.9] {
+            let mut flanger = Flanger::new(2.0);
+            assert!((0..5000).all(|_| flanger.process(sample, 1.0).abs() <= 1.0));
         }
     }
 }

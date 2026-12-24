@@ -59,6 +59,20 @@
   <svg class="timeline" viewBox="0 0 720 320" role="img" aria-label="The string, its first three echoes, and all of them added up"></svg>
 </form>
 
+<form id="flanger">
+  <h2>Flanger</h2>
+  <p>Adds a copy of the sound that is 1 to 5 ms late. That is too short to hear as an echo. Instead, the copy makes some tones louder and others quieter, and because its delay keeps changing, so do the tones. For the tone in this picture, a copy that is 1 ms late makes it louder, and one that is 5 ms late cancels it.</p>
+  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the flanger"></svg>
+
+  <h3>With a guitar string</h3>
+  <p>The hand is <code>phase</code>, as in the tremolo. Here it moves <code>sweep</code>, and with it the delay. The wave on the right is what the buffer remembers: the last 5 ms, with the newest sample at the right end. The orange dot is the copy. It slides back into the past and returns, and you hear the newest sample plus the copy.</p>
+  <label>Rate in Hz <input type="range" name="rate" min="0.05" max="2" step="0.05" value="0.5"><output></output></label>
+  <label>Depth <input type="range" name="depth" min="0" max="1" step="0.01" value="1"><output></output></label>
+  <span class="controls"></span>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The phase as the hand of a clock, and the last 5 ms of the sound with the place the copy is taken from"></svg>
+  <svg class="timeline" viewBox="0 0 720 220" role="img" aria-label="The string, the delay of the copy and what you hear over 5 seconds"></svg>
+</form>
+
 <section id="electronics">
   <h2>Electronics</h2>
   <p>On the ESP32, each effect has a button that turns it on and off, and an LED that is lit while it is on.</p>
@@ -68,7 +82,7 @@
     <tr><td>Drive</td><td>GPIO 32</td><td>GPIO 23</td><td>yellow</td></tr>
     <tr><td>Tremolo</td><td>GPIO 27</td><td>GPIO 21</td><td>green</td></tr>
     <tr><td>Delay</td><td>GPIO 14</td><td>GPIO 19</td><td>blue</td></tr>
-    <tr><td>Flanger (no sound effect yet)</td><td>GPIO 13</td><td>GPIO 18</td><td>red</td></tr>
+    <tr><td>Flanger</td><td>GPIO 13</td><td>GPIO 18</td><td>red</td></tr>
   </table>
   <p>A button connects its pin to ground. An LED needs a 220 Ω resistor, and only lights up with its long leg on the side of the pin. The <a href="https://github.com/soockee/pedal-rs#electronics">README</a> has the details and the wiring of the audio modules.</p>
 </section>
@@ -85,6 +99,13 @@
     const tremolo = rust.tremolo_new(rate);
     const out = samples.map(sample => rust.tremolo_process(tremolo, sample, depth));
     rust.tremolo_free(tremolo);
+    return out;
+  };
+
+  const throughFlanger = (samples, rate, depth) => {
+    const flanger = rust.flanger_new(rate);
+    const out = samples.map(sample => rust.flanger_process(flanger, sample, depth));
+    rust.flanger_free(flanger);
     return out;
   };
 
@@ -106,6 +127,10 @@
       const output = input.map(sample => rust.delay_process(delay, sample, feedback));
       rust.delay_free(delay);
       return ["1 second", { input, output }];
+    },
+    flanger({ rate, depth }) {
+      const input = wave(100, 0.5, SAMPLE_RATE * 2);
+      return ["2 seconds", { input, output: throughFlanger(input, rate, depth) }];
     },
   };
 
@@ -408,6 +433,48 @@
   document.getElementById("step").onclick = () => jump(time => {
     const { ms } = sliders(delayForm);
     return (visit(time, ms) + 1) * ms / 1000 / PLATES;
+  });
+
+  // Flanger
+
+  const flangerForm = document.forms.flanger;
+  // The phase is private in Rust, so work it out here, as process does.
+  const sweepAt = (time, rate) => {
+    const phase = time * rate % 1, sweep = phase <= 0.5 ? phase * 2 : 2 * (1 - phase);
+    return { phase, sweep, delay: 1 + sweep * 4 };
+  };
+  let flangerSound;
+  addPlayer(flangerForm, (dry, { rate, depth }) => {
+    const wet = throughFlanger(dry, rate, depth);
+    const line = Array.from({ length: COLUMNS * 2 }, (_, i) =>
+      `${120 + i},${(70 + sweepAt(i * SECONDS / COLUMNS / 2, rate).sweep * 45).toFixed(1)}`);
+    timeline(flangerForm, laneName("Your string", 28) + bars(columns(dry), 28, "#999") +
+      laneName("Delay", 92) + `<path d="M120 70H700M120 115H700" stroke="#ddd"/><g text-anchor="end" fill="#666"><text x="112" y="74">1 ms</text><text x="112" y="119">5 ms</text></g>` +
+      `<polyline class="volume" points="${line.join(" ")}"/>` +
+      laneName("You hear", 155) + bars(columns(wet), 155, "#257de0"), 208);
+    return flangerSound = { dry, wet };
+  }, (time, withEffect) => {
+    const { rate, depth } = sliders(flangerForm);
+    const { phase, sweep, delay } = sweepAt(time, rate);
+    const angle = (phase * 2 - 0.5) * Math.PI;
+    const handX = (120 + 90 * Math.cos(angle)).toFixed(1), handY = (120 + 90 * Math.sin(angle)).toFixed(1);
+    // Always stop at the same point of the string's 436 samples long wave, so the picture stands still.
+    const now = Math.min(Math.floor(time * SAMPLE_RATE / 436) * 436 + 240, flangerSound.dry.length - 1);
+    const x = ms => (690 - ms * 78).toFixed(1), y = sample => (105 - sample * 120).toFixed(1);
+    const past = ms => flangerSound.dry[now - Math.round(ms * SAMPLE_RATE / 1000)];
+    const wave = Array.from({ length: 241 }, (_, i) => `${x(i / 48)},${y(past(i / 48))}`).join(" ");
+    const copy = withEffect ? `<path d="M${x(delay)} 35V175" stroke="#f47230" stroke-dasharray="4 4"/>` +
+      `<circle cx="${x(delay)}" cy="${y(past(delay))}" r="${(3 + 7 * depth).toFixed(1)}" fill="#f47230"/>` +
+      `<text x="${x(delay)}" y="26" text-anchor="middle">copy, ${delay.toFixed(1)} ms late</text>` : "";
+    flangerForm.querySelector(".moment").innerHTML =
+      `<circle cx="120" cy="120" r="90" fill="none" stroke="#ccc" stroke-width="2"/>` +
+      `<g text-anchor="middle" fill="#666"><text x="120" y="18">1 ms</text><text x="120" y="230">5 ms</text></g>` +
+      `<path d="M120 120L${handX} ${handY}" stroke="#257de0" stroke-width="4"/>` +
+      `<circle cx="${handX}" cy="${handY}" r="8" fill="#f47230"/>` +
+      `<path d="M300 105H690" stroke="#ddd"/><polyline class="input" points="${wave}"/>` + copy +
+      `<circle cx="690" cy="${y(past(0))}" r="10" fill="#257de0"/><text x="690" y="195" text-anchor="middle">now</text>` +
+      `<g text-anchor="middle" fill="#666">${[1, 2, 3, 4, 5].map(ms => `<text x="${x(ms)}" y="195">${ms} ms</text>`).join("")}</g>` +
+      `<text x="300" y="228">phase ${phase.toFixed(2)}, sweep ${sweep.toFixed(2)}</text>`;
   });
 </script>
 </html>

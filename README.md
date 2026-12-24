@@ -41,12 +41,14 @@ Flash and monitor from a PowerShell window on Windows, because the container can
 
 ## Learning Rust: the exercises
 
-The effects are in [effects/src/lib.rs](effects/src/lib.rs) and are written as exercises. The tests describe what each one must do.
+The effects are in [effects/src/lib.rs](effects/src/lib.rs) and are written as exercises. The tests describe what each one must do. The words used in the code are explained in the [glossary](GLOSSARY.md).
 
 1. **Drive**: done.
 2. **Tremolo**: done.
 3. **Delay**: done.
-4. **A chain of all three** (next)
+4. **Flanger**: done.
+
+[firmware/src/main.rs](firmware/src/main.rs) runs them one after the other, in this order.
 
 ## See what the effects do
 
@@ -77,7 +79,7 @@ You need four push buttons, four LEDs, four 220 Ω resistors and jumper wires. T
 | Drive | GPIO 32 | GPIO 23 | yellow (orange in the app) |
 | Tremolo | GPIO 27 | GPIO 21 | green |
 | Delay | GPIO 14 | GPIO 19 | blue |
-| Flanger (no sound effect yet) | GPIO 13 | GPIO 18 | red |
+| Flanger | GPIO 13 | GPIO 18 | red |
 | free for more | GPIO 4 | GPIO 17, 16 | |
 
 - Button: GPIO → button → GND, across the middle gap. No resistor, the ESP32 has one inside.

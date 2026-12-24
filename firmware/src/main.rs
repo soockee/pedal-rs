@@ -7,7 +7,7 @@ use std::f32::consts::TAU;
 use std::io::Read;
 
 use button::Button;
-use effects::{Delay, Tremolo, drive};
+use effects::{Delay, Flanger, Tremolo, drive};
 use esp_idf_svc::hal::delay::BLOCK;
 use esp_idf_svc::hal::gpio::{Input, InputPin, Output, OutputPin, PinDriver, Pull};
 use esp_idf_svc::hal::i2s::I2sDriver;
@@ -105,11 +105,11 @@ fn main() -> Result<(), EspError> {
         Switch::new("drive", pins.gpio32, pins.gpio23)?,
         Switch::new("tremolo", pins.gpio27, pins.gpio21)?,
         Switch::new("delay", pins.gpio14, pins.gpio19)?,
-        // Placeholder: only the button and the LED work, the effect is not written yet.
         Switch::new("flanger", pins.gpio13, pins.gpio18)?,
     ];
     let mut tremolo = Tremolo::new(4.0);
     let mut delay = Delay::new(440.0);
+    let mut flanger = Flanger::new(0.25);
 
     println!("Ready. t = tone, p = play, m = mute, 1 to 4 = effects, ? = what is on");
 
@@ -142,8 +142,9 @@ fn main() -> Result<(), EspError> {
             switch.update()?;
         }
         let amount = switches[0].amount(0.5);
-        let depth = switches[1].amount(0.8);
+        let tremolo_depth = switches[1].amount(0.8);
         let feedback = switches[2].amount(0.4);
+        let flanger_depth = switches[3].amount(0.7);
 
         // The driver may return part of a buffer; keep reading until it is full.
         let mut filled = 0;
@@ -163,8 +164,9 @@ fn main() -> Result<(), EspError> {
                 }
                 b'p' => {
                     let driven = drive(input, amount);
-                    let wobbling = tremolo.process(driven, depth);
-                    delay.process(wobbling, feedback)
+                    let wobbling = tremolo.process(driven, tremolo_depth);
+                    let echoing = delay.process(wobbling, feedback);
+                    flanger.process(echoing, flanger_depth)
                 }
                 _ => 0.0,
             };

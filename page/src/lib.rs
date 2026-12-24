@@ -1,6 +1,6 @@
 //! Makes the effects callable from index.html. The browser runs this as WebAssembly.
 
-use effects::{Delay, Tremolo};
+use effects::{Delay, Flanger, Tremolo};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn drive(sample: f32, amount: f32) -> f32 {
@@ -33,3 +33,16 @@ pub extern "C" fn delay_process(delay: &mut Delay, sample: f32, feedback: f32) -
 
 #[unsafe(no_mangle)]
 pub extern "C" fn delay_free(_: Box<Delay>) {}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn flanger_new(rate_hz: f32) -> Box<Flanger> {
+    Box::new(Flanger::new(rate_hz))
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn flanger_process(flanger: &mut Flanger, sample: f32, depth: f32) -> f32 {
+    flanger.process(sample, depth)
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn flanger_free(_: Box<Flanger>) {}
