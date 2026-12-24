@@ -7,7 +7,8 @@
   body { max-width: 760px; margin: 2rem auto; padding: 0 1rem; font-family: sans-serif; line-height: 1.5; color: #222; background: white; }
   form { margin-bottom: 3rem; }
   label { display: grid; grid-template-columns: 7rem 1fr 4.5rem; gap: 1rem; margin: .5rem 0; }
-  svg { width: 100%; font-size: 13px; }
+  svg, img { width: 100%; font-size: 13px; }
+  td, th { padding: .2rem 1.5rem .2rem 0; text-align: left; }
   polyline { fill: none; stroke-width: 2; }
   .input { stroke: #999; } .output { stroke: #257de0; } .volume { stroke: #f47230; }
 </style>
@@ -57,6 +58,20 @@
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The plates of the delay, the plate in use, and how loud the sound on it is"></svg>
   <svg class="timeline" viewBox="0 0 720 320" role="img" aria-label="The string, its first three echoes, and all of them added up"></svg>
 </form>
+
+<section id="electronics">
+  <h2>Electronics</h2>
+  <p>On the ESP32, each effect has a button that turns it on and off, and an LED that is lit while it is on.</p>
+  <img src="breadboard.svg" alt="Breadboard with four buttons, four LEDs and four resistors. The table below lists the pins.">
+  <table>
+    <tr><th>Effect</th><th>Button</th><th>LED</th><th>Colour</th></tr>
+    <tr><td>Drive</td><td>GPIO 32</td><td>GPIO 23</td><td>yellow</td></tr>
+    <tr><td>Tremolo</td><td>GPIO 27</td><td>GPIO 21</td><td>green</td></tr>
+    <tr><td>Delay</td><td>GPIO 14</td><td>GPIO 19</td><td>blue</td></tr>
+    <tr><td>Flanger (no sound effect yet)</td><td>GPIO 13</td><td>GPIO 18</td><td>red</td></tr>
+  </table>
+  <p>A button connects its pin to ground. An LED needs a 220 Ω resistor, and only lights up with its long leg on the side of the pin. The <a href="https://github.com/soockee/pedal-rs#electronics">README</a> has the details and the wiring of the audio modules.</p>
+</section>
 
 <script type="module">
   const SAMPLE_RATE = 48000;

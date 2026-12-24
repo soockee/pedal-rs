@@ -17,9 +17,10 @@ In the monitor, press one letter:
 | Letter | What it does |
 |---|---|
 | `t` | Plays a quiet 440 Hz tone. Needs only the PCM5102A |
-| `p` | Plays the input unchanged |
-| `d` | Plays the input through the drive |
+| `p` | Plays the input through the effects that are on |
 | `m` | Mute, the state after power-on |
+| `1` to `4` | Turns drive, tremolo, delay or flanger on and off, like its button |
+| `?` | Prints which effects are on |
 
 It prints the input level once a second. `-140 dB` is silence.
 
@@ -59,9 +60,31 @@ bash /project/page/build.sh live
 
 Then open http://localhost:7878. After changing an effect, stop it with Ctrl+C, run it again and reload the page.
 
-## Wiring
+## Electronics
 
 Unplug USB before changing wires.
+
+### Buttons and LEDs
+
+Each effect has a button that turns it on and off, and an LED that is lit while it is on. They work without the audio modules, and they also switch the effects in [pedal-desktop](https://github.com/soockee/pedal-desktop).
+
+![Breadboard with four buttons, four LEDs and four resistors](page/breadboard.svg)
+
+You need four push buttons, four LEDs, four 220 Ω resistors and jumper wires. The drawing shows the breadboard with row `a` at the top and column 1 on the right. Other columns work too, as long as the parts of one effect stay lined up.
+
+| Effect | Button | LED | Colour |
+|---|---|---|---|
+| Drive | GPIO 32 | GPIO 23 | yellow (orange in the app) |
+| Tremolo | GPIO 27 | GPIO 21 | green |
+| Delay | GPIO 14 | GPIO 19 | blue |
+| Flanger (no sound effect yet) | GPIO 13 | GPIO 18 | red |
+| free for more | GPIO 4 | GPIO 17, 16 | |
+
+- Button: GPIO → button → GND, across the middle gap. No resistor, the ESP32 has one inside.
+- LED: GPIO → long leg, short leg → 220 Ω resistor → GND. Never leave out the resistor. An LED that stays dark while its effect is on is usually the wrong way round.
+- On some terminal boards, the `GND` terminal beside `5V` is really the ESP32's `CMD` pin. Do not use it: the board will not start.
+
+### Audio modules
 
 | ESP32 | PCM1808 | PCM5102A |
 |---|---|---|

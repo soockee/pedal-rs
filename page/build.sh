@@ -14,7 +14,7 @@ fi
 cargo build --release --target wasm32-unknown-unknown "${flags[@]}"
 
 mkdir -p "$target/site"
-cp index.html "$target/wasm32-unknown-unknown/release/page.wasm" "$target/site/"
+cp index.html breadboard.svg "$target/wasm32-unknown-unknown/release/page.wasm" "$target/site/"
 
 if [ "${1:-}" = live ]; then
     echo "Open http://localhost:7878 in your browser. Ctrl+C stops it."
