@@ -40,6 +40,36 @@ impl Tremolo {
     }
 }
 
+/// Repeats the sound after a while, like an echo.
+pub struct Delay {
+    /// The last samples, one for each step of the delay time.
+    buffer: Vec<f32>,
+    /// The place in the buffer that is used next.
+    position: usize,
+}
+
+impl Delay {
+    pub fn new(seconds: f32) -> Self {
+        let length = (seconds * SAMPLE_RATE).round() as usize;
+        Self {
+            buffer: vec![0.0; length],
+            position: 0,
+        }
+    }
+
+    /// Call once per sample. `feedback` goes from 0.0 (no echo) to 1.0 (echoes never fade).
+    pub fn process(&mut self, sample: f32, feedback: f32) -> f32 {
+        let r = self.buffer[self.position];
+        let acc = (sample + r).clamp(-1.0, 1.0);
+        self.buffer[self.position] = acc * feedback;
+        self.position += 1;
+        if self.position >= self.buffer.len() {
+            self.position = 0
+        }
+        acc
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -143,5 +173,76 @@ mod tremolo_tests {
     fn changes_smoothly_without_clicks() {
         let out = one_second(5.0, 1.0);
         assert!(out.windows(2).all(|w| (w[1] - w[0]).abs() < 0.001));
+    }
+}
+
+#[cfg(test)]
+mod delay_tests {
+    use super::*;
+
+    /// A delay of 0.01 seconds is 480 samples long.
+    const LENGTH: usize = 480;
+
+    /// One short click of 0.8, then silence, through a delay of 480 samples.
+    fn click(feedback: f32) -> Vec<f32> {
+        let mut delay = Delay::new(0.01);
+        (0..2000)
+            .map(|i| delay.process(if i == 0 { 0.8 } else { 0.0 }, feedback))
+            .collect()
+    }
+
+    fn assert_close(actual: f32, expected: f32) {
+        assert!(
+            (actual - expected).abs() < 0.001,
+            "expected {expected}, got {actual}"
+        );
+    }
+
+    #[test]
+    fn the_original_sound_comes_through_at_once() {
+        assert_close(click(0.5)[0], 0.8);
+    }
+
+    #[test]
+    fn no_feedback_means_no_echo() {
+        assert!(click(0.0)[1..].iter().all(|out| *out == 0.0));
+    }
+
+    #[test]
+    fn the_echo_comes_after_the_delay_time() {
+        let out = click(0.5);
+        assert!(
+            out[1..LENGTH].iter().all(|out| *out == 0.0),
+            "the echo comes too early"
+        );
+        assert_close(out[LENGTH], 0.4);
+    }
+
+    #[test]
+    fn the_echoes_repeat_and_fade() {
+        let out = click(0.5);
+        assert_close(out[2 * LENGTH], 0.2);
+        assert_close(out[3 * LENGTH], 0.1);
+    }
+
+    #[test]
+    fn every_sample_gets_its_own_echo() {
+        let mut delay = Delay::new(0.01);
+        // Rises from 0.0 to 0.48, then silence.
+        let input = |i: usize| if i < LENGTH { i as f32 / 1000.0 } else { 0.0 };
+        let out: Vec<f32> = (0..2 * LENGTH)
+            .map(|i| delay.process(input(i), 0.5))
+            .collect();
+        for i in 0..LENGTH {
+            assert_close(out[LENGTH + i], 0.5 * input(i));
+        }
+    }
+
+    #[test]
+    fn never_gets_too_loud() {
+        for sample in [0.9, -0.9] {
+            let mut delay = Delay::new(0.01);
+            assert!((0..5000).all(|_| delay.process(sample, 0.9).abs() <= 1.0));
+        }
     }
 }

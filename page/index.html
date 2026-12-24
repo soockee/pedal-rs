@@ -31,6 +31,28 @@
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the tremolo"></svg>
 </form>
 
+<form id="delay">
+  <h2>Delay</h2>
+  <p>Repeats the sound after a while, like an echo. Each repeat is quieter than the one before.</p>
+  <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the delay"></svg>
+
+  <h3>With a guitar string</h3>
+  <p>The ring is the delay's buffer, drawn as 16 plates. The hand goes round once per delay time. At each plate you hear what lies there plus the string, and the sum goes back on the plate, quieter. A held note is still ringing in the next round, so its echoes pile up. Move the sliders while it plays to change the delay.</p>
+  <label>Time in s <input type="range" name="seconds" min="0.1" max="0.5" step="0.05" value="0.2"><output></output></label>
+  <label>Feedback <input type="range" name="feedback" min="0" max="0.9" step="0.01" value="0.6"><output></output></label>
+  <select id="playing" aria-label="What is played">
+    <option value="held">One note, held for 2 seconds</option>
+    <option value="riff">Four short notes</option>
+  </select>
+  <button type="button" id="wet">Play with delay</button>
+  <button type="button" id="dry">Play without delay</button>
+  <button type="button" id="slow">Slow motion, no sound</button>
+  <button type="button" id="step">Next plate</button>
+  <button type="button" id="stop">Stop</button>
+  <svg id="plates" viewBox="0 0 720 240" role="img" aria-label="The plates of the delay, the plate in use, and how loud the sound on it is"></svg>
+  <svg id="string" viewBox="0 0 720 320" role="img" aria-label="The string, its first three echoes, and all of them added up"></svg>
+</form>
+
 <script type="module">
   const SAMPLE_RATE = 48000;
   const { instance } = await WebAssembly.instantiateStreaming(fetch("page.wasm", { cache: "no-cache" }));
@@ -56,6 +78,14 @@
       // A constant 1.0 going in comes out as the volume itself.
       const volume = throughTremolo(input.map(() => 1), rate, depth);
       return ["1 second", { input, output: throughTremolo(input, rate, depth), volume }];
+    },
+    delay({ seconds, feedback }) {
+      // One short note, then silence.
+      const input = wave(100, 0.9, SAMPLE_RATE).map((sample, i) => i < SAMPLE_RATE * 0.05 ? sample : 0);
+      const delay = rust.delay_new(seconds);
+      const output = input.map(sample => rust.delay_process(delay, sample, feedback));
+      rust.delay_free(delay);
+      return ["1 second", { input, output }];
     },
   };
 
@@ -94,5 +124,152 @@
     form.addEventListener("input", draw);
     draw();
   }
+
+  const byId = id => document.getElementById(id);
+  const SECONDS = 5, VOLUME = 0.1, PLATES = 16;
+
+  // A plucked string: a burst of noise goes round and round and gets softer each time.
+  // That is a very short delay, too.
+  function pluck(out, start, seconds, hz) {
+    const ring = Array.from({ length: Math.round(SAMPLE_RATE / hz) }, () => Math.random() - 0.5);
+    const first = Math.round(start * SAMPLE_RATE), length = seconds * SAMPLE_RATE, fade = 0.03 * SAMPLE_RATE;
+    for (let i = 0; i < length; i++) {
+      const here = i % ring.length;
+      out[first + i] = ring[here] * Math.min(1, (length - i) / fade);
+      ring[here] = 0.499 * (ring[here] + ring[(here + 1) % ring.length]);
+    }
+  }
+  const strings = { held: new Float32Array(SECONDS * SAMPLE_RATE), riff: new Float32Array(SECONDS * SAMPLE_RATE) };
+  pluck(strings.held, 0, 2, 110);
+  [110, 130.8, 146.8, 164.8].forEach((hz, i) => pluck(strings.riff, i * 0.3, 0.25, hz));
+
+  const delayForm = document.forms.delay;
+  let wet, dryLevels, wetLevels, audio, source, frame, resume;
+  let withDelay = true, position = 0;
+
+  // The loudest sample of each part of the sound.
+  const loudness = (samples, block) => Array.from({ length: Math.floor(samples.length / block) }, (_, i) =>
+    samples.subarray(i * block, (i + 1) * block).reduce((max, sample) => Math.max(max, Math.abs(sample)), 0));
+
+  function drawString() {
+    const dry = strings[byId("playing").value];
+    const seconds = delayForm.seconds.valueAsNumber, feedback = delayForm.feedback.valueAsNumber;
+    const delay = rust.delay_new(seconds);
+    wet = dry.map(sample => rust.delay_process(delay, sample, feedback));
+    rust.delay_free(delay);
+
+    const samplesPerPlate = Math.round(seconds * SAMPLE_RATE / PLATES);
+    dryLevels = loudness(dry, samplesPerPlate);
+    wetLevels = loudness(wet, samplesPerPlate);
+
+    const COLUMNS = 290, block = Math.floor(dry.length / COLUMNS);
+    const string = loudness(dry, block), shift = seconds * SAMPLE_RATE / block;
+    const echo = n => string.map((_, i) => (string[Math.round(i - n * shift)] ?? 0) * feedback ** n);
+    let svg = "";
+    [["Your string", string, "#999"], ["Echo 1", echo(1), "#f47230"], ["Echo 2", echo(2), "#f47230"],
+     ["Echo 3", echo(3), "#f47230"], ["You hear", loudness(wet, block), "#257de0"]].forEach(([name, levels, color], row) => {
+      const middle = row < 4 ? 28 + row * 50 : 245;
+      const bars = levels.slice(0, COLUMNS).map((level, i) => `M${120 + i * 2} ${(middle - level * 45 - 0.5).toFixed(1)}v${(level * 90 + 1).toFixed(1)}`).join("");
+      svg += `<text x="0" y="${middle + 4}">${name}</text><path d="${bars}" stroke="${color}" stroke-width="2"/>`;
+    });
+    for (let second = 0; second <= SECONDS; second++)
+      svg += `<text x="${120 + second * 116}" y="312" text-anchor="middle">${second} s</text>`;
+    byId("string").innerHTML = svg + `<path id="now" d="M0 0V296" stroke="#222" stroke-width="2"/>`;
+    show(position);
+  }
+
+  // Plates since the start. The small extra keeps rounding from landing one plate too early.
+  const visit = () => Math.min(wetLevels.length - 1,
+    Math.floor(position / delayForm.seconds.valueAsNumber * PLATES + 1e-6));
+
+  // Draws the moment `time`, in seconds.
+  function show(time) {
+    position = Math.min(time, SECONDS);
+    const seconds = delayForm.seconds.valueAsNumber, feedback = delayForm.feedback.valueAsNumber;
+    const now = visit(), current = now % PLATES;
+    // The buffer is private in Rust, so work out here what process has put on each plate.
+    const putBack = visit => withDelay ? (wetLevels[visit] ?? 0) * feedback : 0;
+    const at = (plate, radius) => {
+      const angle = (plate / PLATES * 2 - 0.5) * Math.PI;
+      return `${(120 + radius * Math.cos(angle)).toFixed(1)} ${(120 + radius * Math.sin(angle)).toFixed(1)}`;
+    };
+    const circle = (plate, radius, style) => {
+      const [x, y] = at(plate, 95).split(" ");
+      return `<circle cx="${x}" cy="${y}" r="${radius}" ${style}/>`;
+    };
+
+    let svg = `<text x="120" y="117" text-anchor="middle">Round ${Math.floor(now / PLATES) + 1}</text>` +
+      `<text x="120" y="135" text-anchor="middle" fill="#666">${seconds} s each</text>` +
+      `<path d="M${at(current, 40)}L${at(current, 74)}" stroke="#257de0" stroke-width="4"/>`;
+    for (let plate = 0; plate < PLATES; plate++) {
+      const age = (now - plate + PLATES) % PLATES || PLATES;
+      svg += circle(plate, 16, plate === current ? `fill="white" stroke="#257de0" stroke-width="4"` : `fill="white" stroke="#ccc" stroke-width="2"`);
+      svg += circle(plate, (16 * Math.sqrt(putBack(now - age))).toFixed(1), `fill="#f47230"`);
+    }
+
+    const heard = (withDelay ? wetLevels : dryLevels)[now];
+    [["Lies on this plate", putBack(now - PLATES), "#f47230"], ["Comes from the string", dryLevels[now], "#999"],
+     ["You hear both", heard, "#257de0"], ["Goes back on the plate", putBack(now), "#f47230"]].forEach(([name, level, color], row) => {
+      const y = 45 + row * 45;
+      svg += `<text x="290" y="${y + 5}">${name}</text><path d="M450 ${y}h${(level * 250 + 1).toFixed(1)}" stroke="${color}" stroke-width="18"/>`;
+    });
+    byId("plates").innerHTML = svg;
+    byId("now").setAttribute("transform", `translate(${120 + position * 116} 0)`);
+  }
+
+  function stop() {
+    source?.stop();
+    source = resume = undefined;
+    cancelAnimationFrame(frame);
+  }
+
+  function follow(clock) {
+    show(clock());
+    if (position < SECONDS) frame = requestAnimationFrame(() => follow(clock));
+    else resume = undefined;
+  }
+
+  function listen(delayed, from = 0) {
+    stop();
+    resume = () => listen(delayed, position);
+    withDelay = delayed;
+    audio ??= new AudioContext();
+    audio.resume();
+    const buffer = audio.createBuffer(1, wet.length, SAMPLE_RATE);
+    buffer.copyToChannel(delayed ? wet : strings[byId("playing").value], 0);
+    source = audio.createBufferSource();
+    source.buffer = buffer;
+    const volume = audio.createGain(), start = audio.currentTime + 0.05 - from;
+    source.connect(volume).connect(audio.destination);
+    // Fade out, so loud echoes do not end with a click.
+    volume.gain.value = VOLUME;
+    volume.gain.setValueAtTime(VOLUME, start + SECONDS - 0.1);
+    volume.gain.linearRampToValueAtTime(0, start + SECONDS);
+    source.start(start + from, from);
+    follow(() => Math.max(from, audio.currentTime - start));
+  }
+
+  function slowMotion(from = 0) {
+    stop();
+    resume = () => slowMotion(position);
+    withDelay = true;
+    const start = performance.now();
+    follow(() => from + (performance.now() - start) / 1000 / 10);
+  }
+
+  byId("wet").onclick = () => listen(true);
+  byId("dry").onclick = () => listen(false);
+  byId("slow").onclick = () => slowMotion();
+  byId("step").onclick = () => {
+    stop();
+    withDelay = true;
+    show((visit() + 1) * delayForm.seconds.valueAsNumber / PLATES);
+  };
+  byId("stop").onclick = stop;
+  byId("playing").oninput = () => { position = 0; };
+  delayForm.addEventListener("input", drawString);
+  // The sound changes when the slider is let go. Restarting it on every small move would crackle.
+  delayForm.addEventListener("change", () => resume?.());
+  drawString();
 </script>
 </html>

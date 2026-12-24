@@ -44,8 +44,8 @@ The effects are in [effects/src/lib.rs](effects/src/lib.rs) and are written as e
 
 1. **Drive**: done.
 2. **Tremolo**: done.
-3. **Delay** (next)
-4. A chain of all three
+3. **Delay**: done.
+4. **A chain of all three** (next)
 
 ## See what the effects do
 
