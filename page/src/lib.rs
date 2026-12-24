@@ -22,8 +22,8 @@ pub extern "C" fn tremolo_process(tremolo: &mut Tremolo, sample: f32, depth: f32
 pub extern "C" fn tremolo_free(_: Box<Tremolo>) {}
 
 #[unsafe(no_mangle)]
-pub extern "C" fn delay_new(rate_hz: f32) -> Box<Delay> {
-    Box::new(Delay::new(rate_hz))
+pub extern "C" fn delay_new(milliseconds: f32) -> Box<Delay> {
+    Box::new(Delay::new(milliseconds))
 }
 
 #[unsafe(no_mangle)]

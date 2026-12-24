@@ -49,9 +49,9 @@ pub struct Delay {
 }
 
 impl Delay {
-    /// `rate_hz` is how many echoes come per second.
-    pub fn new(rate_hz: f32) -> Self {
-        let length = (SAMPLE_RATE / rate_hz).round() as usize;
+    /// `milliseconds` is the time between two echoes.
+    pub fn new(milliseconds: f32) -> Self {
+        let length = (milliseconds / 1000.0 * SAMPLE_RATE).round() as usize;
         Self {
             buffer: vec![0.0; length],
             position: 0,
@@ -181,12 +181,12 @@ mod tremolo_tests {
 mod delay_tests {
     use super::*;
 
-    /// A delay with 100 echoes per second is 480 samples long.
+    /// A delay of 10 milliseconds is 480 samples long.
     const LENGTH: usize = 480;
 
     /// One short click of 0.8, then silence, through a delay of 480 samples.
     fn click(feedback: f32) -> Vec<f32> {
-        let mut delay = Delay::new(100.0);
+        let mut delay = Delay::new(10.0);
         (0..2000)
             .map(|i| delay.process(if i == 0 { 0.8 } else { 0.0 }, feedback))
             .collect()
@@ -228,7 +228,7 @@ mod delay_tests {
 
     #[test]
     fn every_sample_gets_its_own_echo() {
-        let mut delay = Delay::new(100.0);
+        let mut delay = Delay::new(10.0);
         // Rises from 0.0 to 0.48, then silence.
         let input = |i: usize| if i < LENGTH { i as f32 / 1000.0 } else { 0.0 };
         let out: Vec<f32> = (0..2 * LENGTH)
@@ -242,7 +242,7 @@ mod delay_tests {
     #[test]
     fn never_gets_too_loud() {
         for sample in [0.9, -0.9] {
-            let mut delay = Delay::new(100.0);
+            let mut delay = Delay::new(10.0);
             assert!((0..5000).all(|_| delay.process(sample, 0.9).abs() <= 1.0));
         }
     }
