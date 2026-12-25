@@ -1,6 +1,6 @@
 //! Makes the effects callable from index.html. The browser runs this as WebAssembly.
 
-use effects::{Delay, Flanger, Tremolo};
+use effects::{Delay, Flanger, Rig, SONGS, Tremolo};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn drive(sample: f32, amount: f32) -> f32 {
@@ -36,13 +36,53 @@ pub extern "C" fn delay_free(_: Box<Delay>) {}
 
 #[unsafe(no_mangle)]
 pub extern "C" fn flanger_new(rate_hz: f32) -> Box<Flanger> {
-    Box::new(Flanger::new(rate_hz))
+    Box::new(Flanger::new(rate_hz, 1.0, 5.0))
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn flanger_process(flanger: &mut Flanger, sample: f32, depth: f32) -> f32 {
-    flanger.process(sample, depth)
+    flanger.process(sample, depth, 0.0)
 }
 
 #[unsafe(no_mangle)]
 pub extern "C" fn flanger_free(_: Box<Flanger>) {}
+
+/// Plays the sound that starts at `samples` through one section of a song.
+///
+/// # Safety
+/// The place and the length must come from the same `sound_new`.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn song_play(samples: *mut f32, length: usize, song: usize, section: usize) {
+    let samples = unsafe { std::slice::from_raw_parts_mut(samples, length) };
+    Rig::new(48_000.0).process(samples, &SONGS[song].sections[section].settings());
+}
+
+/// Room for a sound. Belongs to the page until it calls `sound_free`.
+#[unsafe(no_mangle)]
+pub extern "C" fn sound_new(length: usize) -> *mut f32 {
+    Box::into_raw(vec![0.0f32; length].into_boxed_slice()).cast()
+}
+
+/// # Safety
+/// The place and the length must come from the same `sound_new`, and only once.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn sound_free(samples: *mut f32, length: usize) {
+    drop(unsafe { Box::from_raw(std::ptr::slice_from_raw_parts_mut(samples, length)) });
+}
+
+/// One line per song: its name, what is known about it, and then for each section its name
+/// and its effects, all separated by tabs. Ends with a zero.
+#[unsafe(no_mangle)]
+pub extern "C" fn songs_text() -> *mut u8 {
+    let mut text = String::new();
+    for song in SONGS {
+        text += &format!("{}\t{}", song.name, song.about);
+        for section in song.sections {
+            let used = section.settings().used().join(" → ");
+            text += &format!("\t{}\t{used}", section.name);
+        }
+        text += "\n";
+    }
+    text.push('\0');
+    text.leak().as_mut_ptr() // the page asks only once
+}

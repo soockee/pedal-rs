@@ -1,7 +1,27 @@
 //! The pedal's effects. They only do maths on samples from -1.0 to 1.0, so they
 //! can be tested on a computer and run unchanged on the ESP32.
 
-const SAMPLE_RATE: f32 = 48_000.0;
+mod amp;
+mod board;
+mod controls;
+mod echo;
+mod pitch;
+mod pluck;
+mod rig;
+mod songs;
+
+pub use amp::{Amp, Gate};
+pub use board::*;
+pub use controls::Controls;
+pub use echo::Echo;
+pub use pitch::Pitch;
+pub use pluck::Pluck;
+pub use rig::{KNOBS, Knob, KnobInfo, Rig, Settings};
+pub use songs::{SONGS, SWITCHES, Section, Song};
+
+pub(crate) const SAMPLE_RATE: f32 = 48_000.0;
+/// Multiplying is much faster than dividing on the ESP32.
+pub(crate) const SAMPLE_TIME: f32 = 1.0 / SAMPLE_RATE;
 
 /// Distorts a sample. `amount` goes from 0.0 (clean) to 1.0 (heavy).
 pub fn drive(sample: f32, amount: f32) -> f32 {
@@ -24,9 +44,14 @@ impl Tremolo {
         }
     }
 
+    /// Changes the rate while playing, without a click.
+    pub fn set_rate(&mut self, rate_hz: f32) {
+        self.rate_hz = rate_hz;
+    }
+
     /// Call once per sample. `depth` goes from 0.0 (no effect) to 1.0 (down to silence).
     pub fn process(&mut self, sample: f32, depth: f32) -> f32 {
-        self.phase += self.rate_hz / SAMPLE_RATE;
+        self.phase += self.rate_hz * SAMPLE_TIME;
         if self.phase >= 1.0 {
             self.phase = 0.0
         }
@@ -80,20 +105,27 @@ pub struct Flanger {
     buffer: Vec<f32>,
     /// The place in the buffer that is written next.
     position: usize,
+    /// The shortest and the longest delay in samples.
+    shortest: f32,
+    longest: f32,
 }
 
 impl Flanger {
-    /// The shortest and the longest delay in samples: 1 ms and 5 ms.
-    const SHORTEST: f32 = 48.0;
-    const LONGEST: f32 = 240.0;
-
-    pub fn new(rate_hz: f32) -> Self {
+    /// The delay glides between `shortest_ms` and `longest_ms`. About 1 to 5 ms is a flanger,
+    /// about 8 to 12 ms is a chorus.
+    pub fn new(rate_hz: f32, shortest_ms: f32, longest_ms: f32) -> Self {
+        let (shortest, longest) = (
+            shortest_ms * SAMPLE_RATE / 1000.0,
+            longest_ms * SAMPLE_RATE / 1000.0,
+        );
         Self {
             rate_hz,
             phase: 0.0,
             // Two spare places, so that the longest delay never reaches the newest sample.
-            buffer: vec![0.0; Self::LONGEST as usize + 2],
+            buffer: vec![0.0; longest.ceil() as usize + 2],
             position: 0,
+            shortest,
+            longest,
         }
     }
 
@@ -103,8 +135,9 @@ impl Flanger {
     }
 
     /// Call once per sample. `depth` goes from 0.0 (no copy) to 1.0 (copy as loud as the sound).
-    pub fn process(&mut self, sample: f32, depth: f32) -> f32 {
-        self.phase += self.rate_hz / SAMPLE_RATE;
+    /// `feedback` goes from 0.0 (one copy) to 0.9 (copies of copies, a hollow, singing sound).
+    pub fn process(&mut self, sample: f32, depth: f32, feedback: f32) -> f32 {
+        self.phase += self.rate_hz * SAMPLE_TIME;
         if self.phase >= 1.0 {
             self.phase = 0.0
         }
@@ -115,25 +148,74 @@ impl Flanger {
             2.0 * (1.0 - self.phase)
         };
 
-        let delay_in_samples = Self::SHORTEST + sweep * (Self::LONGEST - Self::SHORTEST);
+        // Slower at both ends, like the flanger on the recording of Forty Six & 2.
+        let sweep = sweep * sweep * (3.0 - 2.0 * sweep);
+        let delay_in_samples = self.shortest + sweep * (self.longest - self.shortest);
 
-        let fraction = delay_in_samples % 1.0;
-        // The delay usually falls between two samples, so blend both neighbours.
-        let older_index = (self.position + self.buffer.len() - delay_in_samples.ceil() as usize)
-            % self.buffer.len();
-        let newer_index = (self.position + self.buffer.len() - delay_in_samples.floor() as usize)
-            % self.buffer.len();
+        // Whole numbers and only additions: the ESP32 needs very long for divisions.
+        let whole = delay_in_samples as usize;
+        let fraction = delay_in_samples - whole as f32;
+        let mut newer_index = self.position + self.buffer.len() - whole;
+        if newer_index >= self.buffer.len() {
+            newer_index -= self.buffer.len();
+        }
+        let older_index = if newer_index == 0 {
+            self.buffer.len() - 1
+        } else {
+            newer_index - 1
+        };
 
         let copy =
             self.buffer[older_index] * fraction + self.buffer[newer_index] * (1.0 - fraction);
 
         let output = (sample + (copy * depth)).clamp(-1.0, 1.0);
-        self.buffer[self.position] = sample;
+        self.buffer[self.position] = (sample + copy * feedback).clamp(-1.0, 1.0);
         self.position += 1;
         if self.position >= self.buffer.len() {
             self.position = 0
         }
         output
+    }
+}
+
+/// Lets low notes through and holds back high ones.
+pub struct Filter {
+    /// The output so far. It always moves towards the sample.
+    low: f32,
+    /// How fast `low` is moving right now, and in which direction.
+    speed: f32,
+}
+
+impl Filter {
+    #[allow(clippy::new_without_default)] // all effects are made with new
+    pub fn new() -> Self {
+        Self {
+            low: 0.0,
+            speed: 0.0,
+        }
+    }
+
+    /// Call once per sample. `cutoff_hz` goes from 50.0 to 5000.0: higher notes get quieter.
+    /// `resonance` goes from 0.0 (even) to 1.0 (notes at the cutoff get much louder).
+    pub fn process(&mut self, sample: f32, cutoff_hz: f32, resonance: f32) -> f32 {
+        // How much can change within one sample. A higher cutoff lets `low` move faster.
+        let step = std::f32::consts::TAU * SAMPLE_TIME * cutoff_hz;
+        // The brake. With little of it, `low` swings past the sample, and that is the resonance.
+        let damping = 1.4 - 1.2 * resonance;
+
+        let pull = sample - self.low - damping * self.speed;
+        self.speed += step * pull;
+        self.low += step * self.speed;
+        self.low.clamp(-1.0, 1.0)
+    }
+
+    /// The opposite: lets high notes through and holds back low ones.
+    pub fn process_high(&mut self, sample: f32, cutoff_hz: f32) -> f32 {
+        let step = std::f32::consts::TAU * SAMPLE_TIME * cutoff_hz;
+        let high = sample - self.low - 1.4 * self.speed;
+        self.speed += step * high;
+        self.low += step * self.speed;
+        high
     }
 }
 
@@ -321,11 +403,11 @@ mod flanger_tests {
     /// The delay of the copy, in samples, for each moment of one second at 2 Hz.
     /// The input rises steadily, so how far the copy lags behind shows its delay.
     fn delays() -> Vec<f32> {
-        let mut flanger = Flanger::new(2.0);
+        let mut flanger = Flanger::new(2.0, 1.0, 5.0);
         let input = |i: usize| i as f32 / 96_000.0;
         (0..48_000)
             .map(|i| {
-                let copy = flanger.process(input(i), 1.0) - input(i);
+                let copy = flanger.process(input(i), 1.0, 0.0) - input(i);
                 (input(i) - copy) * 96_000.0
             })
             .collect()
@@ -333,9 +415,9 @@ mod flanger_tests {
 
     /// One short click of 0.8, then silence.
     fn click(depth: f32) -> Vec<f32> {
-        let mut flanger = Flanger::new(0.5);
+        let mut flanger = Flanger::new(0.5, 1.0, 5.0);
         (0..2000)
-            .map(|i| flanger.process(if i == 0 { 0.8 } else { 0.0 }, depth))
+            .map(|i| flanger.process(if i == 0 { 0.8 } else { 0.0 }, depth, 0.0))
             .collect()
     }
 
@@ -393,10 +475,118 @@ mod flanger_tests {
     }
 
     #[test]
+    fn feedback_adds_copies_of_the_copy() {
+        let mut flanger = Flanger::new(0.0, 1.0, 5.0);
+        let out: Vec<f32> = (0..200)
+            .map(|i| flanger.process(if i == 0 { 0.8 } else { 0.0 }, 0.5, 0.5))
+            .collect();
+        for (moment, expected) in [(48, 0.4), (96, 0.2), (144, 0.1)] {
+            assert!((out[moment] - expected).abs() < 0.001, "sample {moment}");
+        }
+    }
+
+    #[test]
     fn never_gets_too_loud() {
         for sample in [0.9, -0.9] {
-            let mut flanger = Flanger::new(2.0);
-            assert!((0..5000).all(|_| flanger.process(sample, 1.0).abs() <= 1.0));
+            let mut flanger = Flanger::new(2.0, 1.0, 5.0);
+            assert!((0..5000).all(|_| flanger.process(sample, 1.0, 0.9).abs() <= 1.0));
+        }
+    }
+}
+
+#[cfg(test)]
+mod filter_tests {
+    use super::*;
+
+    /// How loud a note comes out: 1.0 means unchanged, 0.5 means half as loud.
+    fn loudness(note_hz: f32, cutoff_hz: f32, resonance: f32) -> f32 {
+        let mut filter = Filter::new();
+        let out: Vec<f32> = (0..48_000)
+            .map(|i| {
+                let turns = (i as f32 * note_hz / 48_000.0).fract();
+                let sample = 0.1 * (turns * std::f32::consts::TAU).sin();
+                filter.process(sample, cutoff_hz, resonance)
+            })
+            .collect();
+        // The first half is left out, because the filter needs a moment to settle.
+        out[24_000..]
+            .iter()
+            .fold(0.0, |max, out| out.abs().max(max))
+            / 0.1
+    }
+
+    fn assert_loudness(actual: f32, expected: f32) {
+        assert!(
+            (actual - expected).abs() < 0.1 * expected,
+            "expected a loudness of {expected}, got {actual}"
+        );
+    }
+
+    #[test]
+    fn follows_a_sound_that_stands_still() {
+        let mut filter = Filter::new();
+        let out: Vec<f32> = (0..4800).map(|_| filter.process(0.5, 500.0, 0.0)).collect();
+        assert!(out[0] < 0.1, "jumps to the sample at once: {}", out[0]);
+        assert!(
+            (out[4799] - 0.5).abs() < 0.001,
+            "expected 0.5 in the end, got {}",
+            out[4799]
+        );
+    }
+
+    #[test]
+    fn low_notes_pass_unchanged() {
+        for resonance in [0.0, 1.0] {
+            assert_loudness(loudness(50.0, 1000.0, resonance), 1.0);
+        }
+    }
+
+    #[test]
+    fn high_notes_get_quieter() {
+        // Two octaves above the cutoff, 16 times quieter.
+        assert_loudness(loudness(2000.0, 500.0, 0.0), 1.0 / 16.0);
+    }
+
+    #[test]
+    fn the_cutoff_is_in_hz() {
+        for cutoff_hz in [100.0, 1000.0] {
+            assert_loudness(loudness(cutoff_hz, cutoff_hz, 0.0), 1.0 / 1.4);
+        }
+    }
+
+    #[test]
+    fn resonance_makes_notes_at_the_cutoff_louder() {
+        assert_loudness(loudness(500.0, 500.0, 0.5), 1.0 / 0.8);
+        assert_loudness(loudness(500.0, 500.0, 1.0), 1.0 / 0.2);
+    }
+
+    #[test]
+    fn stays_calm_at_every_setting() {
+        for cutoff_hz in [50.0, 5000.0] {
+            for resonance in [0.0, 1.0] {
+                let mut filter = Filter::new();
+                // The harshest sound there is, then silence.
+                for i in 0..4800 {
+                    let sample = if i % 2 == 0 { 1.0 } else { -1.0 };
+                    filter.process(sample, cutoff_hz, resonance);
+                }
+                let rest = (0..48_000).fold(0.0, |_, _| filter.process(0.0, cutoff_hz, resonance));
+                assert!(
+                    rest.abs() < 0.001,
+                    "{cutoff_hz} Hz, resonance {resonance}: still {rest} after a second of silence"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn never_gets_too_loud() {
+        let mut filter = Filter::new();
+        for i in 0..48_000 {
+            // A note at the cutoff, where the resonance is strongest.
+            let sample = 0.9 * (i as f32 * 500.0 / 48_000.0 * std::f32::consts::TAU).sin();
+            let out = filter.process(sample, 500.0, 1.0);
+            assert!(out.abs() <= 1.0, "got {out} at sample {i}");
         }
     }
 }

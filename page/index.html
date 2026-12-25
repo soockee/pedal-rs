@@ -22,6 +22,7 @@
   select { appearance: none; padding-right: 2.2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23257de0' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right .9rem center; }
   :focus-visible { outline: 2px solid #257de0; outline-offset: 2px; }
   :focus:not(:focus-visible) { outline: none; }
+  .knobs select { align-self: center; font-weight: bold; }
   svg, img { width: 100%; font-size: 13px; }
   .timeline { overflow: visible; cursor: ew-resize; touch-action: pan-y; user-select: none; }
   .photo { height: auto; margin-bottom: 1rem; border-radius: 8px; }
@@ -115,9 +116,25 @@
   <svg class="timeline" tabindex="0" viewBox="0 0 720 220" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, the delay of the copy and what you hear over 5 seconds"></svg>
 </form>
 
+<form id="songs" data-with="effects">
+  <h2>Songs</h2>
+  <p>All effects together, set for songs by Tool. A clean amp and an amp with the effects play the same bass at the same time, as Justin Chancellor does it. Interviews tell which effects he uses, but rarely how the knobs stand, so these are starting points for your own ears.</p>
+  <div class="panel">
+    <div class="knobs">
+      <select name="song" aria-label="Song"></select>
+      <select name="section" aria-label="Section"></select>
+      <label>Bass string in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="3"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
+  <p id="used"></p>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The bass string and what you hear over 5 seconds"></svg>
+</form>
+
 <section id="electronics">
   <h2>Electronics</h2>
-  <p>On the ESP32, each effect has a button that turns it on and off, and an LED that is lit while it is on.</p>
+  <p>On the ESP32, four buttons with an LED each turn the effects on and off. Hold the red one to go on to the next song, or the yellow one to go back. In a song, the buttons choose its section.</p>
   <img class="photo" src="breadboard.jpg" width="1520" height="855" loading="lazy" alt="The real breadboard with the four LEDs and buttons, wired to the ESP32 beside it.">
   <img src="breadboard.svg" alt="Breadboard with four buttons, four LEDs and four resistors. The table below lists the pins.">
   <table>
@@ -202,6 +219,7 @@
         // Do not change a number while it is being typed.
         if (shown !== document.activeElement) shown.value = slider.value;
       }
+      if (!effects[form.id]) return;
       let svg;
       try {
         svg = picture(...effects[form.id](values));
@@ -244,9 +262,9 @@
     }
   }
   // All notes together last `seconds`.
-  function string(playing, seconds) {
+  function string(playing, seconds, pitches = [110, 130.8, 146.8, 164.8]) {
     const out = new Float32Array(SECONDS * SAMPLE_RATE);
-    const notes = playing === "held" ? [110] : [110, 130.8, 146.8, 164.8], each = seconds / notes.length;
+    const notes = playing === "held" ? pitches.slice(0, 1) : pitches, each = seconds / notes.length;
     notes.forEach((hz, i) => pluck(out, i * each, each, hz));
     return out;
   }
@@ -318,6 +336,7 @@
   // `update` runs the effect, draws the timeline and returns the sound without and with the effect.
   // `show` draws one moment, given in seconds. `slowness` is how much slower slow motion is.
   function addPlayer(form, update, show, slowness = () => 10) {
+    const name = form.dataset.with ?? form.id;
     form.querySelector(".buttons").insertAdjacentHTML("afterbegin", `
       <select name="playing" aria-label="What is played">
         <option value="held">One note</option>
@@ -327,8 +346,8 @@
         <option value="full">Full speed</option>
         <option value="slow">Slow motion</option>
       </select>
-      <button type="button" name="wet">Play with ${form.id}</button>
-      <button type="button" name="dry">Without ${form.id}</button>
+      <button type="button" name="wet">Play with ${name}</button>
+      <button type="button" name="dry">Without ${name}</button>
       <button type="button" name="stop">Stop</button>`);
     const bar = form.querySelector(".timeline");
     let sound, volume, frame, resume, withEffect = true, position = 0;
@@ -601,7 +620,8 @@
   const flangerForm = document.forms.flanger;
   // The phase is private in Rust, so work it out here, as process does.
   const sweepAt = (time, rate) => {
-    const phase = time * rate % 1, sweep = phase <= 0.5 ? phase * 2 : 2 * (1 - phase);
+    const phase = time * rate % 1, even = phase <= 0.5 ? phase * 2 : 2 * (1 - phase);
+    const sweep = even * even * (3 - 2 * even);
     return { phase, sweep, delay: 1 + sweep * 4 };
   };
   let flangerSound;
@@ -637,5 +657,41 @@
       `<g text-anchor="middle" fill="#666">${[1, 2, 3, 4, 5].map(ms => `<text x="${x(ms)}" y="195">${ms} ms</text>`).join("")}</g>` +
       `<text x="300" y="228">phase ${phase.toFixed(2)}, sweep ${sweep.toFixed(2)}</text>`;
   });
+
+  // Songs
+
+  const songsForm = document.forms.songs;
+  const songsText = new Uint8Array(rust.memory.buffer, rust.songs_text());
+  // The first song is for free playing on the pedal.
+  const songs = new TextDecoder().decode(songsText.subarray(0, songsText.indexOf(0))).trim().split("\n").map(line => {
+    const [name, about, ...sections] = line.split("\t");
+    return { name, about, sections: sections.filter((_, i) => i % 2 === 0), used: sections.filter((_, i) => i % 2 === 1) };
+  }).slice(1);
+
+  const listSections = () => songsForm.section.replaceChildren(...songs[songsForm.song.selectedIndex].sections.map(name => new Option(name)));
+  songsForm.song.replaceChildren(...songs.map(({ name }) => new Option(name)));
+  songsForm.song.addEventListener("input", listSections);
+  listSections();
+
+  function throughSong(samples, song, section) {
+    const place = rust.sound_new(samples.length);
+    // Rust may move the memory when it needs more, so look at it anew each time.
+    const memory = () => new Float32Array(rust.memory.buffer, place, samples.length);
+    memory().set(samples);
+    rust.song_play(place, samples.length, song, section);
+    const out = memory().slice();
+    rust.sound_free(place, samples.length);
+    return out;
+  }
+
+  addPlayer(songsForm, (_, { length }) => {
+    const { about, used } = songs[songsForm.song.selectedIndex], section = songsForm.section.selectedIndex;
+    document.getElementById("used").innerHTML = `<b>${used[section] || "No effects"}</b><br>${about}`;
+    const dry = string(songsForm.playing.value, length, [73.4, 110, 98, 130.8]);
+    const wet = throughSong(dry, songsForm.song.selectedIndex + 1, section);
+    timeline(songsForm, laneName("Your string", 28) + bars(columns(dry), 28, "#999") +
+      laneName("You hear", 92) + bars(columns(wet), 92, "#257de0"), 145);
+    return { dry, wet };
+  }, () => {});
 </script>
 </html>
