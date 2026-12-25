@@ -271,6 +271,12 @@ impl Rig {
         }
     }
 
+    /// Puts the knobs there at once, without gliding. For a start, not while playing.
+    pub fn jump_to(&mut self, settings: &Settings) {
+        self.now = *settings;
+        self.turned = Turned::new(settings, self.scale);
+    }
+
     /// Plays a piece of sound through the rig. Needs no new memory, so an audio driver can call it.
     pub fn process(&mut self, samples: &mut [f32], goal: &Settings) {
         for block in samples.chunks_mut(BLOCK) {
@@ -390,8 +396,7 @@ mod tests {
 
     fn play(sound: &[f32], settings: &Settings, rate: f32) -> Vec<f32> {
         let mut rig = Rig::new(rate);
-        rig.now = *settings;
-        rig.turned = Turned::new(settings, rig.scale);
+        rig.jump_to(settings);
         let mut out = sound.to_vec();
         out.chunks_mut(64)
             .for_each(|part| rig.process(part, settings));

@@ -75,7 +75,7 @@ The words used in the code are explained in the [glossary](GLOSSARY.md).
 
 ## See what the effects do
 
-**https://soockee.github.io/pedal-rs/** shows each effect's sound wave, with sliders for its inputs, and plays the songs with a bass string. The page runs the real code from `effects`, and every push to `main` publishes it again.
+**https://soockee.github.io/pedal-rs/** shows what each effect does to the sound, with sliders for its inputs. A part of its own at the end plays the Tool songs with a bass string. The page runs the real code from `effects`, and every push to `main` publishes it again.
 
 To see your changes before pushing, run this in the VS Code terminal, inside the container:
 

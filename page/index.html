@@ -6,6 +6,9 @@
 <style>
   body { max-width: 760px; margin: 2rem auto; padding: 0 1rem; font-family: sans-serif; line-height: 1.5; color: #222; background: white; }
   form { margin-bottom: 3rem; }
+  nav { display: flex; flex-wrap: wrap; gap: .25rem 1rem; margin-bottom: 2rem; }
+  a { color: #1c69c0; }
+  #tool { margin-top: 3rem; padding-top: 1rem; border-top: 2px solid #ddd; }
   .panel { padding: .75rem 0; background: white; border-bottom: 1px solid #ddd; }
   .knobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: .5rem 2rem; }
   .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
@@ -35,6 +38,12 @@
 <p>Move the sliders to see what each effect does to a sound wave, also while a string is playing. The waves are calculated by the same Rust code that runs on the pedal.</p>
 <p>Slow motion stretches the time but keeps the pitch, so you hear the moment that the pictures show. Drag the black bar to any moment, forwards or backwards, and hold it there to keep hearing it.</p>
 
+<nav aria-label="Sections">
+  <a href="#drive">Drive</a> <a href="#fuzz">Fuzz</a> <a href="#tremolo">Tremolo</a> <a href="#delay">Delay</a> <a href="#flanger">Flanger</a>
+  <a href="#chorus">Chorus</a> <a href="#octave">Octave</a> <a href="#filter">Tone filter</a> <a href="#equalizer">Equalizer</a> <a href="#gate">Noise gate</a>
+  <a href="#electronics">Electronics</a> <a href="#tool">Tool</a>
+</nav>
+
 <form id="drive">
   <h2>Drive</h2>
   <p>Makes the wave taller and cuts off everything beyond 1.0 and -1.0. The flat tops are the distortion you hear.</p>
@@ -53,6 +62,22 @@
   <p>The string is loudest right after the pluck, so that is where the drive cuts off the most. The left picture shows which output your code gives for each input. Its orange part is what the string uses right now: when it reaches the flat ends, the wave on the right gets flat tops.</p>
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="Which output belongs to each input, and 20 ms of the sound before and after the drive"></svg>
   <svg class="timeline" tabindex="0" viewBox="0 0 720 240" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string before and after the drive over 5 seconds"></svg>
+</form>
+
+<form id="fuzz">
+  <h2>Fuzz</h2>
+  <p>A distorted bass amp. It makes the sound up to 100 times louder and then bends the tops of the wave down softly, where the drive cuts them off flat. The lowest notes stay out of it, or it would sound muddy. After that comes the speaker, which takes away the highest tones: bite sets where. Quiet notes are pushed up more than loud ones, so the string seems to ring longer.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Fuzz <input type="range" name="fuzz" min="0" max="1" step="0.01" value="0.5"><output></output></label>
+      <label>Bite in Hz <input type="range" name="bite" min="1000" max="5000" step="50" value="3500"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="20 ms of the sound before and after the effect"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string and what you hear over 5 seconds"></svg>
 </form>
 
 <form id="tremolo">
@@ -116,20 +141,87 @@
   <svg class="timeline" tabindex="0" viewBox="0 0 720 220" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, the delay of the copy and what you hear over 5 seconds"></svg>
 </form>
 
-<form id="songs" data-with="effects">
-  <h2>Songs</h2>
-  <p>All effects together, set for songs by Tool. A clean amp and an amp with the effects play the same bass at the same time, as Justin Chancellor does it. Interviews tell which effects he uses, but rarely how the knobs stand, so these are starting points for your own ears.</p>
+<form id="chorus">
+  <h2>Chorus</h2>
+  <p>Works like the flanger, but the copy is 8 to 11 ms late instead of 1 to 5. That is still too short for an echo. It sounds as if two basses play the same notes, because two players are never exactly together.</p>
   <div class="panel">
     <div class="knobs">
-      <select name="song" aria-label="Song"></select>
-      <select name="section" aria-label="Section"></select>
-      <label>Bass string in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="3"><output></output></label>
+      <label>Chorus <input type="range" name="chorus" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
     </div>
     <div class="buttons">
     </div>
   </div>
-  <p id="used"></p>
-  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The bass string and what you hear over 5 seconds"></svg>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="20 ms of the sound before and after the effect"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string and what you hear over 5 seconds"></svg>
+</form>
+
+<form id="octave">
+  <h2>Octave</h2>
+  <p>Plays every note higher or lower. It reads the last moments of the sound faster than they came in, which makes the notes higher, or slower, which makes them lower. Twelve half steps are an octave: twice as many waves in the same time. Reading faster means running out of sound again and again, so it then jumps back to a place where the wave looks the same.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Half steps <input type="range" name="pitch_steps" min="-12" max="12" step="1" value="12"><output></output></label>
+      <label>Level <input type="range" name="pitch_level" min="0" max="1" step="0.01" value="1"><output></output></label>
+      <label>Original <input type="range" name="pitch_dry" min="0" max="1" step="0.01" value="0"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="20 ms of the sound before and after the effect"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string and what you hear over 5 seconds"></svg>
+</form>
+
+<form id="filter" data-with="tone filter">
+  <h2>Tone filter</h2>
+  <p>Makes all tones above the cutoff quieter. Resonance makes the tones right at the cutoff louder, so you hear where it is. Move the cutoff while you play and you have a wah: sweep moves it up and down by itself, and touch opens it when you play harder. The curve shows how loud each tone comes out at the moment of the black bar.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Cutoff in Hz <input type="range" name="cutoff" min="80" max="5000" step="10" value="200"><output></output></label>
+      <label>Resonance <input type="range" name="resonance" min="0" max="1" step="0.01" value="0.7"><output></output></label>
+      <label>Touch <input type="range" name="touch" min="0" max="1" step="0.01" value="0"><output></output></label>
+      <label>Sweep <input type="range" name="sweep" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+      <label>Sweep rate in Hz <input type="range" name="sweep_rate" min="0.05" max="5" step="0.05" value="1"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="How loud each tone comes out of the filter"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 210" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string and what you hear over 5 seconds"></svg>
+</form>
+
+<form id="equalizer">
+  <h2>Equalizer</h2>
+  <p>Makes the low, middle and high tones louder or quieter. 6 dB more doubles the height of the wave, 6 dB less halves it. Deep only lifts the lowest notes, below about 110 Hz. The curve shows how loud each tone comes out. Where two of the ranges meet they partly cancel each other, so the dip in the middle can be deeper than the slider says.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Deep in dB <input type="range" name="deep" min="0" max="12" step="0.5" value="0"><output></output></label>
+      <label>Bass in dB <input type="range" name="bass" min="-12" max="12" step="0.5" value="6"><output></output></label>
+      <label>Middle in dB <input type="range" name="middle" min="-12" max="12" step="0.5" value="-9"><output></output></label>
+      <label>Treble in dB <input type="range" name="treble" min="-12" max="12" step="0.5" value="6"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
+  <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="How loud each tone comes out of the equalizer"></svg>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string and what you hear over 5 seconds"></svg>
+</form>
+
+<form id="gate" data-with="noise gate">
+  <h2>Noise gate</h2>
+  <p>Closes when you do not play, because distortion makes hum and hiss loud. Here the string has some hiss added. The dashed lines are the threshold: once the sound stays inside them, the gate closes. Too low, and the hiss gets through. Too high, and it cuts off the end of your notes. Quiet sounds are drawn larger than they are, or you would not see the hiss.</p>
+  <div class="panel">
+    <div class="knobs">
+      <label>Gate <input type="range" name="gate" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+      <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string and what you hear over 5 seconds"></svg>
 </form>
 
 <section id="electronics">
@@ -146,6 +238,22 @@
   </table>
   <p>A button connects its pin to ground. An LED needs a 220 Ω resistor, and only lights up with its long leg on the side of the pin. The <a href="https://github.com/soockee/pedal-rs#electronics">README</a> has the details and the wiring of the audio modules.</p>
 </section>
+
+<form id="tool" data-with="effects">
+  <h2>The bass sound of Tool</h2>
+  <p>An example of what the effects can do together: the bass of songs by Tool. A clean amp and an amp with the effects play the same bass at the same time, as Justin Chancellor does it. Parts of Schism, Forty Six &amp; 2 and Pneuma were compared with the recordings and tuned by ear. Everything else is a starting point, because interviews tell which effects he uses, but rarely how the knobs stand.</p>
+  <div class="panel">
+    <div class="knobs">
+      <select name="song" aria-label="Song"></select>
+      <select name="section" aria-label="Section"></select>
+      <label>Bass string in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="3"><output></output></label>
+    </div>
+    <div class="buttons">
+    </div>
+  </div>
+  <p id="used"></p>
+  <svg class="timeline" tabindex="0" viewBox="0 0 720 150" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The bass string and what you hear over 5 seconds"></svg>
+</form>
 
 <script type="module">
   const SAMPLE_RATE = 48000;
@@ -658,9 +766,132 @@
       `<text x="300" y="228">phase ${phase.toFixed(2)}, sweep ${sweep.toFixed(2)}</text>`;
   });
 
-  // Songs
+  // The other effects play through the whole rig, with everything else in it switched off.
 
-  const songsForm = document.forms.songs;
+  // Lets Rust change a copy of the sound.
+  function inRust(samples, change) {
+    const place = rust.sound_new(samples.length);
+    // Rust may move the memory when it needs more, so look at it anew each time.
+    const memory = () => new Float32Array(rust.memory.buffer, place, samples.length);
+    memory().set(samples);
+    change(place, samples.length);
+    const out = memory().slice();
+    rust.sound_free(place, samples.length);
+    return out;
+  }
+  const OFF = { volume: 1, clean: 1, effects: 0, middle: 0, fuzz: 0, gate: 0 };
+  // These are in the amp with the effects, so listen to that one alone.
+  const EFFECTS_AMP = { clean: 0, effects: 1, bite: 5000 };
+  function throughRig(samples, knobs) {
+    const text = new TextEncoder().encode(Object.entries({ ...OFF, ...knobs }).map(([name, value]) => `${name} ${value}\n`).join(""));
+    const room = Math.ceil(text.length / 4), place = rust.sound_new(room);
+    new Uint8Array(rust.memory.buffer, place, text.length).set(text);
+    const out = inRust(samples, (sound, length) => rust.rig_play(sound, length, place, text.length));
+    rust.sound_free(place, room);
+    return out;
+  }
+
+  function twoLanes(form, dry, wet) {
+    timeline(form, laneName("Your string", 28) + bars(columns(dry), 28, "#999") +
+      laneName("You hear", 92) + bars(columns(wet), 92, "#257de0"), 145);
+  }
+
+  // Fuzz, chorus and octave: compare the waves.
+  for (const id of ["fuzz", "chorus", "octave"]) {
+    const form = document.forms[id];
+    let sound;
+    addPlayer(form, (dry, knobs) => {
+      const wet = throughRig(dry, { ...EFFECTS_AMP, ...knobs });
+      twoLanes(form, dry, wet);
+      return sound = { dry, wet };
+    }, (time, withEffect) => {
+      // Always start at the same point of the string's 436 samples long wave, so the picture stands still.
+      const first = Math.min(Math.floor(time * SAMPLE_RATE / 436) * 436, sound.dry.length - 960);
+      const line = samples => Array.from({ length: 480 }, (_, i) =>
+        `${(50 + i * 1.355).toFixed(1)},${(130 - samples[first + i * 2] * 90).toFixed(1)}`).join(" ");
+      form.querySelector(".moment").innerHTML = `<path d="M50 40H700M50 130H700M50 220H700" stroke="#ddd"/>` +
+        `<polyline class="input" points="${line(sound.dry)}"/>` + (withEffect ? `<polyline class="output" points="${line(sound.wet)}"/>` : "") +
+        `<text x="50" y="24"><tspan fill="#666">grey: your string</tspan><tspan dx="16" fill="#1c69c0">blue: you hear</tspan></text><text x="700" y="24" text-anchor="end">20 ms of the sound</text>`;
+    });
+  }
+
+  // Tone filter and equalizer: show how loud each tone comes out. A click contains all tones
+  // equally loud, so send one through and measure what is left of each.
+  const TONES = Array.from({ length: 120 }, (_, i) => 40 * 200 ** (i / 119));
+  function toneCurve(form, knobs, note = "") {
+    const click = new Float32Array(4096);
+    click[0] = 0.1;
+    const out = throughRig(click, knobs);
+    const x = hz => 50 + 650 * Math.log(hz / 40) / Math.log(200), y = dB => 120 - Math.max(-30, Math.min(30, dB)) * 3;
+    const points = TONES.map(hz => {
+      // A hand that turns `hz` times per second. Turning it step by step is faster than sin and cos.
+      const angle = hz / SAMPLE_RATE * 2 * Math.PI, stepX = Math.cos(angle), stepY = Math.sin(angle);
+      let handX = 1, handY = 0, sumX = 0, sumY = 0;
+      for (const sample of out) {
+        sumX += sample * handX;
+        sumY += sample * handY;
+        [handX, handY] = [handX * stepX - handY * stepY, handX * stepY + handY * stepX];
+      }
+      return `${x(hz).toFixed(1)},${y(20 * Math.log10(Math.hypot(sumX, sumY) / 0.1 + 1e-9)).toFixed(1)}`;
+    });
+    form.querySelector(".moment").innerHTML =
+      [24, 12, 0, -12, -24].map(dB => `<path d="M50 ${y(dB)}H700" stroke="${dB ? "#eee" : "#aaa"}"/><text x="44" y="${y(dB) + 4}" text-anchor="end">${dB > 0 ? "+" : ""}${dB}</text>`).join("") +
+      [50, 100, 200, 500, 1000, 2000, 5000].map(hz => `<text x="${x(hz)}" y="232" text-anchor="middle">${hz} Hz</text>`).join("") +
+      `<polyline class="output" points="${points.join(" ")}"/><text x="50" y="20">louder or quieter in dB</text><text x="700" y="20" text-anchor="end">${note}</text>`;
+  }
+
+  const filterForm = document.forms.filter, BLOCK = 16;
+  let cutoffs;
+  addPlayer(filterForm, (dry, knobs) => {
+    const { cutoff, touch, sweep, sweep_rate } = knobs;
+    // The cutoff is private in Rust, so work it out here, as process does: once per block.
+    let envelope = 0;
+    cutoffs = Float32Array.from({ length: dry.length / BLOCK }, (_, block) => {
+      const phase = (block + 1) * BLOCK / SAMPLE_RATE * sweep_rate % 1;
+      const up = sweep * (1 - Math.abs(2 * phase - 1)) + touch * Math.min(1, envelope * 3);
+      for (let i = 0; i < BLOCK; i++) envelope = Math.max(envelope * 0.9997, Math.abs(dry[block * BLOCK + i]));
+      return Math.min(5000, cutoff * 2 ** (4 * up));
+    });
+    const wet = throughRig(dry, knobs);
+    const line = Array.from({ length: COLUMNS * 2 }, (_, i) =>
+      `${120 + i},${(115 - 45 * Math.log(cutoffs[Math.floor(i * COLUMN / 2 / BLOCK)] / 80) / Math.log(5000 / 80)).toFixed(1)}`);
+    timeline(filterForm, laneName("Your string", 28) + bars(columns(dry), 28, "#999") +
+      laneName("Cutoff", 92) + `<path d="M120 70H700M120 115H700" stroke="#ddd"/><g text-anchor="end" fill="#666"><text x="112" y="74">5000</text><text x="112" y="119">80 Hz</text></g>` +
+      `<polyline class="volume" points="${line.join(" ")}"/>` +
+      laneName("You hear", 155) + bars(columns(wet), 155, "#257de0"), 208);
+    return { dry, wet };
+  }, (time, withEffect) => {
+    const cutoff = cutoffs[Math.min(Math.floor(time * SAMPLE_RATE / BLOCK), cutoffs.length - 1)];
+    toneCurve(filterForm, withEffect ? { cutoff, resonance: sliders(filterForm).resonance } : {},
+      withEffect ? `cutoff ${Math.round(cutoff)} Hz` : "without filter");
+  });
+
+  const equalizerForm = document.forms.equalizer;
+  addPlayer(equalizerForm, (string, knobs) => {
+    // Quieter, so that there is room to make it louder.
+    const dry = string.map(sample => sample / 2), wet = throughRig(dry, knobs);
+    twoLanes(equalizerForm, dry, wet);
+    toneCurve(equalizerForm, knobs);
+    return { dry, wet };
+  }, () => {});
+
+  // Noise gate
+
+  const gateForm = document.forms.gate;
+  const hiss = Float32Array.from({ length: SECONDS * SAMPLE_RATE }, () => (Math.random() - 0.5) * 0.04);
+  addPlayer(gateForm, (string, { gate }) => {
+    const dry = string.map((sample, i) => sample + hiss[i]), wet = throughRig(dry, { gate });
+    // The root makes quiet sounds larger in the picture.
+    const root = level => 0.6 * Math.sqrt(level), roots = samples => columns(samples).map(root), threshold = 45 * root(0.04 * gate * gate);
+    timeline(gateForm, laneName("String + hiss", 28) + bars(roots(dry), 28, "#999") +
+      `<path d="M120 ${28 - threshold}H700M120 ${28 + threshold}H700" stroke="#f47230" stroke-dasharray="4 4"/>` +
+      laneName("You hear", 92) + bars(roots(wet), 92, "#257de0"), 145);
+    return { dry, wet };
+  }, () => {});
+
+  // Tool
+
+  const toolForm = document.forms.tool;
   const songsText = new Uint8Array(rust.memory.buffer, rust.songs_text());
   // The first song is for free playing on the pedal.
   const songs = new TextDecoder().decode(songsText.subarray(0, songsText.indexOf(0))).trim().split("\n").map(line => {
@@ -668,29 +899,17 @@
     return { name, about, sections: sections.filter((_, i) => i % 2 === 0), used: sections.filter((_, i) => i % 2 === 1) };
   }).slice(1);
 
-  const listSections = () => songsForm.section.replaceChildren(...songs[songsForm.song.selectedIndex].sections.map(name => new Option(name)));
-  songsForm.song.replaceChildren(...songs.map(({ name }) => new Option(name)));
-  songsForm.song.addEventListener("input", listSections);
+  const listSections = () => toolForm.section.replaceChildren(...songs[toolForm.song.selectedIndex].sections.map(name => new Option(name)));
+  toolForm.song.replaceChildren(...songs.map(({ name }) => new Option(name)));
+  toolForm.song.addEventListener("input", listSections);
   listSections();
 
-  function throughSong(samples, song, section) {
-    const place = rust.sound_new(samples.length);
-    // Rust may move the memory when it needs more, so look at it anew each time.
-    const memory = () => new Float32Array(rust.memory.buffer, place, samples.length);
-    memory().set(samples);
-    rust.song_play(place, samples.length, song, section);
-    const out = memory().slice();
-    rust.sound_free(place, samples.length);
-    return out;
-  }
-
-  addPlayer(songsForm, (_, { length }) => {
-    const { about, used } = songs[songsForm.song.selectedIndex], section = songsForm.section.selectedIndex;
-    document.getElementById("used").innerHTML = `<b>${used[section] || "No effects"}</b><br>${about}`;
-    const dry = string(songsForm.playing.value, length, [73.4, 110, 98, 130.8]);
-    const wet = throughSong(dry, songsForm.song.selectedIndex + 1, section);
-    timeline(songsForm, laneName("Your string", 28) + bars(columns(dry), 28, "#999") +
-      laneName("You hear", 92) + bars(columns(wet), 92, "#257de0"), 145);
+  addPlayer(toolForm, (_, { length }) => {
+    const { about, used } = songs[toolForm.song.selectedIndex], section = toolForm.section.selectedIndex;
+    document.getElementById("used").innerHTML = `<b>${used[section].replace("Drive", "Fuzz") || "No effects"}</b><br>${about}`;
+    const dry = string(toolForm.playing.value, length, [73.4, 110, 98, 130.8]);
+    const wet = inRust(dry, (place, length) => rust.song_play(place, length, toolForm.song.selectedIndex + 1, section));
+    twoLanes(toolForm, dry, wet);
     return { dry, wet };
   }, () => {});
 </script>

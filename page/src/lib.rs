@@ -1,6 +1,6 @@
 //! Makes the effects callable from index.html. The browser runs this as WebAssembly.
 
-use effects::{Delay, Flanger, Rig, SONGS, Tremolo};
+use effects::{Delay, Flanger, Rig, SONGS, Settings, Tremolo};
 
 #[unsafe(no_mangle)]
 pub extern "C" fn drive(sample: f32, amount: f32) -> f32 {
@@ -54,7 +54,33 @@ pub extern "C" fn flanger_free(_: Box<Flanger>) {}
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn song_play(samples: *mut f32, length: usize, song: usize, section: usize) {
     let samples = unsafe { std::slice::from_raw_parts_mut(samples, length) };
-    Rig::new(48_000.0).process(samples, &SONGS[song].sections[section].settings());
+    play(samples, &SONGS[song].sections[section].settings());
+}
+
+/// Plays the sound that starts at `samples` through the rig, with the knobs from a text like
+/// "fuzz 0.35", one per line.
+///
+/// # Safety
+/// Both places must come from `sound_new` and have room for the given lengths.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn rig_play(
+    samples: *mut f32,
+    length: usize,
+    knobs: *const u8,
+    knobs_length: usize,
+) {
+    let samples = unsafe { std::slice::from_raw_parts_mut(samples, length) };
+    let knobs = unsafe { std::slice::from_raw_parts(knobs, knobs_length) };
+    play(
+        samples,
+        &Settings::from_text(&String::from_utf8_lossy(knobs)),
+    );
+}
+
+fn play(samples: &mut [f32], settings: &Settings) {
+    let mut rig = Rig::new(48_000.0);
+    rig.jump_to(settings);
+    rig.process(samples, settings);
 }
 
 /// Room for a sound. Belongs to the page until it calls `sound_free`.
