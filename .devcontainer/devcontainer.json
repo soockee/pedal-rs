@@ -17,7 +17,7 @@
       "settings": {
         // The version in the image matches its Rust. The one in the extension is too new for it.
         "rust-analyzer.server.path": "/usr/local/bin/rust-analyzer",
-        "rust-analyzer.linkedProjects": ["effects/Cargo.toml", "firmware/Cargo.toml"],
+        "rust-analyzer.linkedProjects": ["effects/Cargo.toml", "board/Cargo.toml", "songs/Cargo.toml", "firmware/Cargo.toml"],
         // The ESP32 has no test library, so do not check test builds of the firmware.
         "rust-analyzer.cargo.allTargets": false,
         "[rust]": { "editor.formatOnSave": true }

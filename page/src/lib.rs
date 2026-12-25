@@ -1,6 +1,7 @@
 //! Makes the effects callable from index.html. The browser runs this as WebAssembly.
 
-use effects::{Delay, Flanger, Rig, SONGS, Settings, Tremolo};
+use effects::{Delay, Flanger, Rig, Settings, Tremolo};
+use songs::SONGS;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn drive(sample: f32, amount: f32) -> f32 {

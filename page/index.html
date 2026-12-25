@@ -35,7 +35,7 @@
 </style>
 
 <h1>pedal-rs effects</h1>
-<p>Move the sliders to see what each effect does to a sound wave, also while a string is playing. The waves are calculated by the same Rust code that runs on the pedal.</p>
+<p>Move the sliders to see what each effect does to a sound wave, also while a string is playing. The waves are calculated by the same Rust code that runs on the pedal. The string is a bass, rebuilt from the measured overtones of a real one.</p>
 <p>Slow motion stretches the time but keeps the pitch, so you hear the moment that the pictures show. Drag the black bar to any moment, forwards or backwards, and hold it there to keep hearing it.</p>
 
 <nav aria-label="Sections">
@@ -49,7 +49,7 @@
   <p>Makes the wave taller and cuts off everything beyond 1.0 and -1.0. The flat tops are the distortion you hear.</p>
   <div class="panel">
     <div class="knobs">
-      <label>Amount <input type="range" name="amount" min="0" max="1" step="0.01" value="1"><output></output></label>
+      <label>Amount <input type="range" name="amount" min="0" max="1" step="0.01" value="0.5"><output></output></label>
       <label>Input level <input type="range" name="level" min="0" max="1" step="0.01" value="0.8"><output></output></label>
       <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
     </div>
@@ -58,7 +58,7 @@
   </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the drive"></svg>
 
-  <h3>With a guitar string</h3>
+  <h3>With a bass string</h3>
   <p>The string is loudest right after the pluck, so that is where the drive cuts off the most. The left picture shows which output your code gives for each input. Its orange part is what the string uses right now: when it reaches the flat ends, the wave on the right gets flat tops.</p>
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="Which output belongs to each input, and 20 ms of the sound before and after the drive"></svg>
   <svg class="timeline" tabindex="0" viewBox="0 0 720 240" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string before and after the drive over 5 seconds"></svg>
@@ -69,7 +69,7 @@
   <p>A distorted bass amp. It makes the sound up to 100 times louder and then bends the tops of the wave down softly, where the drive cuts them off flat. The lowest notes stay out of it, or it would sound muddy. After that comes the speaker, which takes away the highest tones: bite sets where. Quiet notes are pushed up more than loud ones, so the string seems to ring longer.</p>
   <div class="panel">
     <div class="knobs">
-      <label>Fuzz <input type="range" name="fuzz" min="0" max="1" step="0.01" value="0.5"><output></output></label>
+      <label>Fuzz <input type="range" name="fuzz" min="0" max="1" step="0.01" value="0.3"><output></output></label>
       <label>Bite in Hz <input type="range" name="bite" min="1000" max="5000" step="50" value="3500"><output></output></label>
       <label>String in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="2"><output></output></label>
     </div>
@@ -94,7 +94,7 @@
   </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the tremolo"></svg>
 
-  <h3>With a guitar string</h3>
+  <h3>With a bass string</h3>
   <p>The hand is <code>phase</code>: it goes round once per cycle. On the way down <code>dip</code> grows and the sound gets quieter, on the way up it gets louder again. At the top the phase jumps from 1 to 0, but the volume does not jump.</p>
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The phase as the hand of a clock, with the dip and the volume it leads to"></svg>
   <svg class="timeline" tabindex="0" viewBox="0 0 720 220" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, the volume and what you hear over 5 seconds"></svg>
@@ -115,7 +115,7 @@
   </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the delay"></svg>
 
-  <h3>With a guitar string</h3>
+  <h3>With a bass string</h3>
   <p>The ring is the delay's buffer, drawn as 16 plates. The time is how long the hand needs for one round, and so the time between two echoes. At each plate you hear what lies there plus the string, and the sum goes back on the plate, quieter. The fuller a plate, the louder the sound on it. The dashed circle shows how full it was one round earlier. A held note is still ringing in the next round, so its echoes pile up. Below about 30 ms you no longer hear single echoes: they become a tone.</p>
   <svg class="moment" viewBox="0 0 720 300" role="img" aria-label="The plates of the delay, the plate in use, and how loud the sound on it is"></svg>
   <svg class="timeline" tabindex="0" viewBox="0 0 720 320" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, its first three echoes, and all of them added up"></svg>
@@ -135,7 +135,7 @@
   </div>
   <svg viewBox="0 0 720 260" role="img" aria-label="Sound wave before and after the flanger"></svg>
 
-  <h3>With a guitar string</h3>
+  <h3>With a bass string</h3>
   <p>The hand is <code>phase</code>, as in the tremolo. Here it moves <code>sweep</code>, and with it the delay. The wave on the right is what the buffer remembers: the last 5 ms, with the newest sample at the right end. The orange dot is the copy. It slides back into the past and returns, and you hear the newest sample plus the copy.</p>
   <svg class="moment" viewBox="0 0 720 240" role="img" aria-label="The phase as the hand of a clock, and the last 5 ms of the sound with the place the copy is taken from"></svg>
   <svg class="timeline" tabindex="0" viewBox="0 0 720 220" role="slider" aria-valuemin="0" aria-valuemax="5" aria-label="The string, the delay of the copy and what you hear over 5 seconds"></svg>
@@ -226,7 +226,7 @@
 
 <section id="electronics">
   <h2>Electronics</h2>
-  <p>On the ESP32, four buttons with an LED each turn the effects on and off. Hold the red one to go on to the next song, or the yellow one to go back. In a song, the buttons choose its section.</p>
+  <p>On the ESP32, four buttons with an LED each turn the effects on and off. The board keeps one sound, which the desktop app puts there.</p>
   <img class="photo" src="breadboard.jpg" width="1520" height="855" loading="lazy" alt="The real breadboard with the four LEDs and buttons, wired to the ESP32 beside it.">
   <img src="breadboard.svg" alt="Breadboard with four buttons, four LEDs and four resistors. The table below lists the pins.">
   <table>
@@ -241,12 +241,11 @@
 
 <form id="tool" data-with="effects">
   <h2>The bass sound of Tool</h2>
-  <p>An example of what the effects can do together: the bass of songs by Tool. A clean amp and an amp with the effects play the same bass at the same time, as Justin Chancellor does it. Parts of Schism, Forty Six &amp; 2 and Pneuma were compared with the recordings and tuned by ear. Everything else is a starting point, because interviews tell which effects he uses, but rarely how the knobs stand.</p>
+  <p>An example of what the effects can do together: the bass of songs by Tool. A clean amp and an amp with the effects play the same bass at the same time, as Justin Chancellor does it. Parts of Schism, Forty Six &amp; 2 and Pneuma were compared with the recordings and tuned by ear. Everything else is a starting point, because interviews tell which effects he uses, but rarely how the knobs stand. The riffs are made up for this page to try the sounds, and are not from the songs.</p>
   <div class="panel">
     <div class="knobs">
       <select name="song" aria-label="Song"></select>
       <select name="section" aria-label="Section"></select>
-      <label>Bass string in s <input type="range" name="length" min="0.2" max="4" step="0.1" value="3"><output></output></label>
     </div>
     <div class="buttons">
     </div>
@@ -348,31 +347,78 @@
 
   const SECONDS = 5, VOLUME = 0.05;
 
-  // A plucked string: a burst of noise goes round and round and gets softer each time.
-  // That is a very short delay, too.
-  const bursts = {};
-  function burst(hz) {
-    let ring = Array.from({ length: Math.round(SAMPLE_RATE / hz) }, () => Math.random() - 0.5);
-    // Smooth the noise, or it hisses, and bring its loudest sample to 0.5.
-    for (let i = 0; i < 100; i++) ring = ring.map((sample, i) => (sample + ring[(i + 1) % ring.length]) / 2);
-    const average = ring.reduce((sum, sample) => sum + sample) / ring.length;
-    const loudest = Math.max(...ring.map(sample => Math.abs(sample - average)));
-    return ring.map(sample => (sample - average) / loudest / 2);
+  // A bass string, rebuilt from the measured overtones of an open D string. For each overtone:
+  // how loud it starts in dB, how fast it fades in dB per second, and where in its wave it starts.
+  // The high ones fade within moments and the low ones ring on, which makes it sound like a string.
+  const OVERTONES = [
+    [-21,-2,1.2],[-14,-3,0],[-17,-4,-0.2],[-29,-7,-1.1],[-20,-3,2.6],[-27,-2,-2.8],[-21,-11,-3.1],[-26,-12,-2.8],
+    [-45,-5,-1.1],[-32,-12,0.4],[-27,-14,1.3],[-42,-10,1.4],[-36,-45,0.2],[-40,-19,-1.4],[-44,-34,0],[-48,-11,-2.4],
+    [-53,-46,-0.8],[-41,-40,-0.6],[-58,-42,-0.7],[-46,-48,-1],[-45,-81,1.3],[-35,-87,1.5],[-38,-115,1],[-42,-120,1.2],
+    [-40,-210,-0.8],[-52,-94,-1.4],[-47,-177,-0.3],[-55,-144,-0.5],[-46,-241,-0.5],[-51,-220,-2.2],[-58,-366,-1.4],[-57,-370,0.2],
+    [-68,-150,-1.7],[-56,-432,2.2],[-45,-402,-3],[-43,-463,3],[-57,-370,-2.1],[-49,-463,-0.1],[-40,-579,0.7],[-38,-659,0.8],
+  ];
+  const OPEN_D = 73.4, WAVE = Math.round(SAMPLE_RATE / OPEN_D);
+  const ringing = {};
+  function ring(hz) {
+    const out = new Float32Array(SECONDS * SAMPLE_RATE);
+    OVERTONES.forEach(([start, fade, angle], i) => {
+      const n = i + 1;
+      // The string is stiff, so its overtones are a little higher than exact multiples.
+      const step = 2 * Math.PI * n * hz * Math.sqrt(1 + 5.1e-5 * n * n) / SAMPLE_RATE;
+      let loud = 10 ** (start / 20);
+      const softer = 10 ** (fade / 20 / SAMPLE_RATE);
+      for (let i = 0; i < out.length && loud > 1e-5; i++, loud *= softer) out[i] += loud * Math.cos(angle + step * i);
+    });
+    // Start within 4 ms instead of at once, which would click.
+    for (let i = 0; i < 192; i++) out[i] *= i / 192;
+    return out;
   }
-  function pluck(out, start, seconds, hz) {
-    // Keep the burst, so the string sounds the same after every move of a slider.
-    const ring = [...bursts[hz] ??= burst(hz)];
-    const first = Math.round(start * SAMPLE_RATE), length = Math.round(seconds * SAMPLE_RATE), fade = 0.03 * SAMPLE_RATE;
-    for (let i = 0; i < length; i++) {
-      const here = i % ring.length;
-      out[first + i] = ring[here] * Math.min(1, (length - i) / fade);
-      ring[here] = 0.499 * (ring[here] + ring[(here + 1) % ring.length]);
+  // `damp` in dB per second makes the note fade faster, for a hand on the string. `curve` bends
+  // the note: [seconds, half steps] with a glide in between.
+  function pluck(out, start, seconds, hz, loud = 1, damp = 0, curve = []) {
+    const note = ringing[hz] ??= ring(hz);
+    const first = Math.round(start * SAMPLE_RATE), length = Math.min(note.length, Math.round(seconds * SAMPLE_RATE));
+    const fade = Math.min(0.06 * SAMPLE_RATE, length / 4), softer = 10 ** (damp / 20 / SAMPLE_RATE);
+    let place = 0, speed = 1;
+    for (let i = 0; i < length && place < note.length - 1 && first + i < out.length; i++, loud *= softer) {
+      const older = Math.floor(place), part = place - older;
+      out[first + i] += (note[older] * (1 - part) + note[older + 1] * part) * loud * Math.min(1, (length - i) / fade);
+      if (curve.length && i % 32 === 0) speed = 2 ** (bent(curve, i / SAMPLE_RATE) / 12);
+      place += speed;
     }
   }
-  // All notes together last `seconds`.
-  function string(playing, seconds, pitches = [110, 130.8, 146.8, 164.8]) {
-    const out = new Float32Array(SECONDS * SAMPLE_RATE);
-    const notes = playing === "held" ? pitches.slice(0, 1) : pitches, each = seconds / notes.length;
+  function bent(curve, time) {
+    const next = curve.findIndex(([at]) => at > time);
+    if (next === -1) return curve.at(-1)[1];
+    const [from, low] = curve[next - 1] ?? [0, 0], [to, high] = curve[next];
+    return low + (high - low) * (time - from) / (to - from);
+  }
+
+  // Made up for this page, in the style of the songs. `beat` is in seconds.
+  // Each note: when it starts and how long it rings in beats, its half steps above the open D,
+  // and if needed what else `pluck` wants to know.
+  const RIFFS = {
+    seven: { name: "Riff in 7/8", beat: 0.2, notes: [
+      [0, 2, 0], [2, 1, 0], [3, 1, 8], [4, 2, 7], [6, 1, 1], [7, 2, 0], [9, 1, 0], [10, 1, 8], [11, 1, 10], [12, 2, 5],
+      [14, 2, 0], [16, 1, 0], [17, 1, 8], [18, 2, 7], [20, 1, 1], [21, 3, 0]] },
+    low: { name: "Slow and low", beat: 0.3, notes: [
+      [0, 3, -12], [3, 1, -11], [4, 2, -5], [6, 1, -6], [7, 3, -12], [10, 2, -9], [12, 4, -12]] },
+    chords: { name: "Broken chords in 5/8", beat: 0.24, notes: [
+      [0, 5, 0], [1, 4, 7], [2, 3, 14], [3, 2, 15], [4, 1, 14], [5, 5, -2], [6, 4, 8], [7, 3, 12], [8, 2, 14], [9, 1, 12],
+      [10, 5, -4], [11, 4, 3], [12, 3, 12], [13, 2, 10], [14, 1, 7], [15, 5, 0], [16, 4, 7], [17, 3, 15]] },
+  };
+  // One note or four notes last `seconds` together. A riff has its own length.
+  function string(playing, seconds = 4) {
+    const riff = RIFFS[playing];
+    const out = new Float32Array((riff?.seconds ?? SECONDS) * SAMPLE_RATE);
+    if (riff) {
+      for (const [start, length, steps, ...more] of riff.notes)
+        pluck(out, start * riff.beat, length * riff.beat, OPEN_D * 2 ** (steps / 12), ...more);
+      // Ringing notes add up, so bring the loudest sample back to 0.5.
+      const loudest = out.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+      return out.map(sample => sample / loudest / 2);
+    }
+    const notes = playing === "held" ? [OPEN_D] : [OPEN_D, 110, 98, 130.8], each = seconds / notes.length;
     notes.forEach((hz, i) => pluck(out, i * each, each, hz));
     return out;
   }
@@ -383,13 +429,13 @@
 
   // The timelines are 290 columns wide, each 2 units, and start at 120.
   const COLUMNS = 290, COLUMN = SECONDS * SAMPLE_RATE / COLUMNS;
-  const columns = samples => loudness(samples, Math.floor(COLUMN)).slice(0, COLUMNS);
+  const columns = samples => loudness(samples, samples.length / COLUMNS).slice(0, COLUMNS);
   const laneName = (text, middle) => `<text x="0" y="${middle + 4}">${text}</text>`;
   const bars = (levels, middle, color) => `<path stroke="${color}" stroke-width="2" d="${levels.map((level, i) =>
     level === null ? "" : `M${120 + i * 2} ${(middle - level * 45 - 0.5).toFixed(1)}v${(level * 90 + 1).toFixed(1)}`).join("")}"/>`;
-  function timeline(form, svg, bottom) {
-    for (let second = 0; second <= SECONDS; second++)
-      svg += `<text x="${120 + second * 116}" y="${bottom}" text-anchor="middle">${second} s</text>`;
+  function timeline(form, svg, bottom, seconds = SECONDS) {
+    for (let second = 0; second <= seconds; second++)
+      svg += `<text x="${120 + second * 580 / seconds}" y="${bottom}" text-anchor="middle">${second} s</text>`;
     form.querySelector(".timeline").innerHTML = svg + `<g class="now"><path d="M0 0V${bottom - 16}" stroke="#222" stroke-width="2"/><circle r="7" fill="#222"/></g>`;
   }
   const sliders = form => Object.fromEntries([...form.querySelectorAll("input[type=range]")].map(slider => [slider.name, slider.valueAsNumber]));
@@ -409,7 +455,7 @@
     function fitting(wanted) {
       if (previous === undefined) return wanted;
       let best = wanted, bestMatch = 0;
-      for (let first = Math.max(0, wanted - 230); first <= wanted + 230; first += 2) {
+      for (let first = Math.max(0, wanted - WAVE / 2); first <= wanted + WAVE / 2; first += 2) {
         let match = 0, energy = 1e-9;
         for (let i = 0; i < HALF; i += 4) {
           const sample = samples[first + i] ?? 0;
@@ -458,20 +504,22 @@
       <button type="button" name="dry">Without ${name}</button>
       <button type="button" name="stop">Stop</button>`);
     const bar = form.querySelector(".timeline");
-    let sound, volume, frame, resume, withEffect = true, position = 0;
+    let sound, seconds = SECONDS, volume, frame, resume, withEffect = true, position = 0;
     // Where the bar was put, and so where playing starts. While it is held: whether the sound was playing before.
     let place = 0, held;
 
     function draw(time) {
-      position = Math.max(0, Math.min(time, SECONDS));
+      position = Math.max(0, Math.min(time, seconds));
       bar.ariaValueNow = position.toFixed(2);
       show(position, withEffect);
-      form.querySelector(".now").setAttribute("transform", `translate(${120 + position * 116} 0)`);
+      form.querySelector(".now").setAttribute("transform", `translate(${120 + position * 580 / seconds} 0)`);
     }
 
     function recalculate() {
       const values = sliders(form);
       sound = update(string(form.playing.value, values.length), values);
+      seconds = sound.dry.length / SAMPLE_RATE;
+      bar.ariaValueMax = seconds;
       draw(position);
     }
 
@@ -496,7 +544,7 @@
 
     function follow(clock) {
       draw(clock());
-      if (position < SECONDS) frame = requestAnimationFrame(() => follow(clock));
+      if (position < seconds) frame = requestAnimationFrame(() => follow(clock));
       else resume = undefined;
     }
 
@@ -514,11 +562,11 @@
       return buffer;
     }
 
-    function listen(effect, from = place < SECONDS ? place : 0) {
+    function listen(effect, from = place < seconds ? place : 0) {
       const buffer = open(effect);
       resume = () => listen(effect, position);
       const slower = form.speed.value === "slow" ? slowness(sliders(form)) : 1;
-      const start = audio.currentTime + 0.05 - from * slower, end = start + SECONDS * slower;
+      const start = audio.currentTime + 0.05 - from * slower, end = start + seconds * slower;
       // Fade out, so loud echoes do not end with a click.
       volume.gain.setValueAtTime(VOLUME, end - 0.1);
       volume.gain.linearRampToValueAtTime(0, end);
@@ -552,12 +600,12 @@
       const wasPlaying = held;
       stop();
       place = position;
-      if (wasPlaying && position < SECONDS) listen(withEffect, position);
+      if (wasPlaying && position < seconds) listen(withEffect, position);
     }
 
     const pointed = event => {
       const { left, width } = bar.getBoundingClientRect();
-      return ((event.clientX - left) / width * 720 - 120) / 116;
+      return ((event.clientX - left) / width * 720 - 120) / 580 * seconds;
     };
     bar.onpointerdown = event => {
       if (event.button !== 0) return;
@@ -567,7 +615,7 @@
     bar.onpointermove = event => { if (bar.hasPointerCapture(event.pointerId)) hold(pointed(event)); };
     bar.onlostpointercapture = bar.onkeyup = bar.onblur = letGo;
     bar.onkeydown = event => {
-      const time = { ArrowLeft: position - 0.05, ArrowRight: position + 0.05, Home: 0, End: SECONDS }[event.key];
+      const time = { ArrowLeft: position - 0.05, ArrowRight: position + 0.05, Home: 0, End: seconds }[event.key];
       if (time === undefined) return;
       event.preventDefault();
       hold(time);
@@ -610,8 +658,8 @@
     return driveSound = { dry, wet };
   }, (time, withEffect) => {
     const { amount } = sliders(driveForm);
-    // Always start at the same point of the string's 436 samples long wave, so the picture stands still.
-    const first = Math.min(Math.floor(time * SAMPLE_RATE / 436) * 436, driveSound.dry.length - 960);
+    // Always start at the same point of the string's wave, so the picture stands still.
+    const first = Math.min(Math.floor(time * SAMPLE_RATE / WAVE) * WAVE, driveSound.dry.length - 960);
     const input = driveSound.dry.subarray(first, first + 960);
     const output = withEffect ? driveSound.wet.subarray(first, first + 960) : input;
     const give = sample => withEffect ? rust.drive(sample, amount) : sample;
@@ -747,8 +795,8 @@
     const { phase, sweep, delay } = sweepAt(time, rate);
     const angle = (phase * 2 - 0.5) * Math.PI;
     const handX = (120 + 90 * Math.cos(angle)).toFixed(1), handY = (120 + 90 * Math.sin(angle)).toFixed(1);
-    // Always stop at the same point of the string's 436 samples long wave, so the picture stands still.
-    const now = Math.min(Math.floor(time * SAMPLE_RATE / 436) * 436 + 240, flangerSound.dry.length - 1);
+    // Always stop at the same point of the string's wave, so the picture stands still.
+    const now = Math.min(Math.floor(time * SAMPLE_RATE / WAVE) * WAVE + 240, flangerSound.dry.length - 1);
     const x = ms => (690 - ms * 78).toFixed(1), y = sample => (105 - sample * 120).toFixed(1);
     const past = ms => flangerSound.dry[now - Math.round(ms * SAMPLE_RATE / 1000)];
     const wave = Array.from({ length: 241 }, (_, i) => `${x(i / 48)},${y(past(i / 48))}`).join(" ");
@@ -793,7 +841,7 @@
 
   function twoLanes(form, dry, wet) {
     timeline(form, laneName("Your string", 28) + bars(columns(dry), 28, "#999") +
-      laneName("You hear", 92) + bars(columns(wet), 92, "#257de0"), 145);
+      laneName("You hear", 92) + bars(columns(wet), 92, "#257de0"), 145, dry.length / SAMPLE_RATE);
   }
 
   // Fuzz, chorus and octave: compare the waves.
@@ -805,8 +853,8 @@
       twoLanes(form, dry, wet);
       return sound = { dry, wet };
     }, (time, withEffect) => {
-      // Always start at the same point of the string's 436 samples long wave, so the picture stands still.
-      const first = Math.min(Math.floor(time * SAMPLE_RATE / 436) * 436, sound.dry.length - 960);
+      // Always start at the same point of the string's wave, so the picture stands still.
+      const first = Math.min(Math.floor(time * SAMPLE_RATE / WAVE) * WAVE, sound.dry.length - 960);
       const line = samples => Array.from({ length: 480 }, (_, i) =>
         `${(50 + i * 1.355).toFixed(1)},${(130 - samples[first + i * 2] * 90).toFixed(1)}`).join(" ");
       form.querySelector(".moment").innerHTML = `<path d="M50 40H700M50 130H700M50 220H700" stroke="#ddd"/>` +
@@ -901,16 +949,30 @@
 
   const listSections = () => toolForm.section.replaceChildren(...songs[toolForm.song.selectedIndex].sections.map(name => new Option(name)));
   toolForm.song.replaceChildren(...songs.map(({ name }) => new Option(name)));
-  toolForm.song.addEventListener("input", listSections);
+  // Riffs taken from tabs belong to the songs, so they never go to the public page:
+  // page/riffs.local.json is only on this computer, and git leaves it out.
+  const tabs = ["127.0.0.1", "localhost"].includes(location.hostname)
+    ? await fetch("riffs.local.json").then(answer => answer.ok ? answer.json() : {}).catch(() => ({})) : {};
+  const madeUp = Object.keys(RIFFS);
+  const listRiffs = () => {
+    const own = (tabs[toolForm.song.value] ?? []).map((riff, i) => {
+      RIFFS[`tab${i}`] = { beat: 1, ...riff };
+      return `tab${i}`;
+    });
+    toolForm.playing.replaceChildren(...[...own, ...madeUp].map(id => new Option(RIFFS[id].name, id)),
+      new Option("One note", "held"), new Option("Four notes", "riff"));
+  };
+  toolForm.song.addEventListener("input", () => { listSections(); listRiffs(); });
   listSections();
 
-  addPlayer(toolForm, (_, { length }) => {
+  addPlayer(toolForm, dry => {
     const { about, used } = songs[toolForm.song.selectedIndex], section = toolForm.section.selectedIndex;
     document.getElementById("used").innerHTML = `<b>${used[section].replace("Drive", "Fuzz") || "No effects"}</b><br>${about}`;
-    const dry = string(toolForm.playing.value, length, [73.4, 110, 98, 130.8]);
     const wet = inRust(dry, (place, length) => rust.song_play(place, length, toolForm.song.selectedIndex + 1, section));
     twoLanes(toolForm, dry, wet);
     return { dry, wet };
   }, () => {});
+  listRiffs();
+  toolForm.playing.dispatchEvent(new Event("input", { bubbles: true }));
 </script>
 </html>

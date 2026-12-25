@@ -1,6 +1,6 @@
 //! The three knobs and the rocker on the pedal: what the readings of their potentiometers mean.
 
-use crate::{Knob, Settings};
+use effects::{Knob, Settings};
 
 /// The firmware reads them in this order.
 const NAMES: [&str; 4] = ["knob1", "knob2", "knob3", "rocker"];
@@ -36,10 +36,10 @@ fn travel(reading: f32, from: f32, to: f32) -> f32 {
 /// What a potentiometer can control.
 #[derive(Clone, Copy, PartialEq)]
 enum Target {
-    /// How loud everything is: from silent to the volume that is stored in the section. It is
-    /// the same in every section, so it never has to be taken over.
+    /// How loud everything is: from silent to the volume of the sound on the pedal. It
+    /// is the same for every sound, so it never has to be taken over.
     Master,
-    /// One value of the section.
+    /// One value of the sound.
     Value(Knob),
 }
 
@@ -193,7 +193,7 @@ impl Controls {
         }
     }
 
-    /// Call this when a section was loaded: the knobs wait again until they pass its values.
+    /// Call this when there is a new sound: the knobs wait again until they pass its values.
     pub fn release(&mut self) {
         self.pots.iter_mut().for_each(|pot| pot.taken = false);
     }
@@ -207,7 +207,7 @@ impl Controls {
             };
             match pot.target {
                 Some(Target::Master) => master *= travel,
-                // The knobs have already changed the section.
+                // The knobs have already changed the sound.
                 Some(Target::Value(knob)) if number == ROCKER => {
                     settings.set(knob, knob.info().at(travel));
                     if knob == Knob::Cutoff {
@@ -308,7 +308,7 @@ impl Controls {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Pluck, Rig, SONGS};
+    use effects::{Pluck, Rig};
 
     /// Reads the same value for a fifth of a second. Returns the last answer.
     fn hold(
@@ -455,23 +455,27 @@ mod tests {
     }
 
     #[test]
-    fn the_wah_is_not_too_loud_in_any_section() {
+    fn the_wah_is_not_too_loud() {
         let mut controls = calibrated(1300, 2300);
         hold(&mut controls, ROCKER, 2300, &mut Settings::default());
         hold(&mut controls, ROCKER, 3500, &mut Settings::default());
+        // Without distortion, with a lot of it, and with much bass.
+        let sounds = [
+            Settings::with(&[(Knob::Fuzz, 0.0)]),
+            Settings::with(&[(Knob::Fuzz, 0.8), (Knob::Effects, 0.7)]),
+            Settings::with(&[(Knob::Bass, 5.0), (Knob::Treble, 7.0)]),
+        ];
         for reading in [1300, 1500, 1800, 2300] {
             hold(&mut controls, ROCKER, reading, &mut Settings::default());
-            for song in SONGS {
-                for section in song.sections {
-                    let mut string = Pluck::new();
-                    string.pluck();
-                    let mut sound: Vec<f32> = (0..24_000).map(|_| string.next_sample()).collect();
-                    let settings = controls.apply(section.settings());
-                    Rig::new(48_000.0).process(&mut sound, &settings);
-                    let peak = sound[4800..].iter().fold(0.0f32, |max, s| max.max(s.abs()));
-                    let (song, section) = (song.name, section.name);
-                    assert!(peak < 0.95, "{song} / {section} at {reading}: {peak}");
-                }
+            for (number, sound) in sounds.iter().enumerate() {
+                let mut string = Pluck::new();
+                string.pluck();
+                let mut samples: Vec<f32> = (0..24_000).map(|_| string.next_sample()).collect();
+                Rig::new(48_000.0).process(&mut samples, &controls.apply(*sound));
+                let peak = samples[4800..]
+                    .iter()
+                    .fold(0.0f32, |max, s| max.max(s.abs()));
+                assert!(peak < 0.95, "sound {number} at {reading}: {peak}");
             }
         }
     }

@@ -11,4 +11,12 @@ name = "page"
 version = "0.1.0"
 dependencies = [
  "effects",
+ "songs",
+]
+
+[[package]]
+name = "songs"
+version = "0.1.0"
+dependencies = [
+ "effects",
 ]

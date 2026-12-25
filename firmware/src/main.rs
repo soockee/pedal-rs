@@ -6,11 +6,9 @@ mod button;
 use std::f32::consts::TAU;
 use std::io::Read;
 
-use button::{Button, Press};
-use effects::{
-    Board, Controls, Pluck, Rig, SONGS, Settings, settings_from_line, settings_line,
-    song_and_section, storage_key,
-};
+use board::{Board, Controls, settings_from_line, settings_line};
+use button::Button;
+use effects::{Pluck, Rig, Settings};
 use esp_idf_svc::hal::adc::attenuation::DB_12;
 use esp_idf_svc::hal::adc::oneshot::config::AdcChannelConfig;
 use esp_idf_svc::hal::adc::oneshot::{AdcChannelDriver, AdcDriver};
@@ -31,8 +29,6 @@ const FRAME_BYTES: usize = 8; // left and right, 4 bytes each
 const FULL_SCALE: f32 = 2_147_483_648.0;
 /// How long one buffer lasts, in microseconds. The effects must be faster than that.
 const BUFFER_TIME: f32 = FRAMES as f32 * 1e6 / SAMPLE_RATE as f32;
-/// How many buffers the LEDs show the number of a new song: 1.5 s.
-const SHOW_SONG: u32 = 1125;
 
 /// A button and the LED next to it.
 struct Switch {
@@ -52,18 +48,26 @@ impl Switch {
     }
 }
 
-/// The sections that were changed in pedal-desktop, and what the knobs and the rocker control.
-/// They stay when the power is off.
+/// The sound, and what the knobs and the rocker control. Both stay when the power is off.
 struct Storage(EspNvs<NvsDefault>);
 
 impl Storage {
-    /// The settings of a section: the changed ones if there are any, otherwise the original.
-    fn load(&self, song: usize, section: usize) -> Settings {
+    fn load_sound(&self) -> Board {
         let mut text = [0; 1500];
-        match self.0.get_str(&storage_key(song, section), &mut text) {
-            Ok(Some(line)) => settings_from_line(line),
-            _ => SONGS[song].sections[section].settings(),
+        match self.0.get_str("sound", &mut text) {
+            Ok(Some(line)) => Board::with(settings_from_line(line)),
+            _ => Board::default(),
         }
+    }
+
+    fn save_sound(&self, sound: &Settings) -> Result<(), EspError> {
+        let line = settings_line(sound);
+        let mut stored = [0; 1500];
+        // The flash wears out with every write, so skip what is already there.
+        if self.0.get_str("sound", &mut stored).ok().flatten() == Some(line.as_str()) {
+            return Ok(());
+        }
+        self.0.set_str("sound", &line)
     }
 
     fn load_controls(&self) -> Controls {
@@ -80,32 +84,6 @@ impl Storage {
             Ok(()) => println!("controls: {}", controls.line()),
             Err(error) => println!("controls are not saved: {error}"),
         }
-    }
-
-    /// "save 3 1 fuzz 0.4 ..." stores a section, "reset 3 1" brings the original back.
-    /// Returns what to answer.
-    fn command(&self, line: &str) -> Option<String> {
-        let (command, rest) = line.split_once(' ')?;
-        let (song, section, settings) = song_and_section(rest)?;
-        let key = storage_key(song, section);
-        let result = match command {
-            "save" => {
-                let line = settings_line(&settings_from_line(settings));
-                let mut stored = [0; 1500];
-                // The flash wears out with every write, so skip what is already there.
-                if self.0.get_str(&key, &mut stored).ok().flatten() == Some(line.as_str()) {
-                    Ok(())
-                } else {
-                    self.0.set_str(&key, &line)
-                }
-            }
-            "reset" => self.0.remove(&key).map(|_| ()),
-            _ => return None,
-        };
-        Some(match result {
-            Ok(()) => format!("stored {song} {section}"),
-            Err(error) => format!("not stored {song} {section}: {error}"),
-        })
     }
 }
 
@@ -155,16 +133,14 @@ fn main() -> Result<(), EspError> {
     let mut knob3 = AdcChannelDriver::new(&adc, pins.gpio39, &up_to_3_volts)?;
     let mut rocker = AdcChannelDriver::new(&adc, pins.gpio36, &up_to_3_volts)?;
 
-    let storage = Storage(EspNvs::new(EspDefaultNvsPartition::take()?, "songs", true)?);
-    let mut board = Board::default();
-    let mut section = storage.load(0, 0);
+    let storage = Storage(EspNvs::new(EspDefaultNvsPartition::take()?, "pedal", true)?);
+    let mut board = storage.load_sound();
     let mut controls = storage.load_controls();
     let mut rig = Box::new(Rig::new(SAMPLE_RATE as f32));
     let mut string = Pluck::new();
-    let mut show_song = 0;
 
     println!(
-        "Ready. 1 to 4 = buttons, b and n = last and next song, ? = what is on, t = tone, s = string, p = play, m = mute, r = readings, c = calibrate the rocker"
+        "Ready. 1 to 4 = buttons, ? = what is on, t = tone, s = string, p = play, m = mute, r = readings, c = calibrate the rocker"
     );
 
     let mut buffer = [0u8; FRAMES * FRAME_BYTES];
@@ -179,8 +155,7 @@ fn main() -> Result<(), EspError> {
     let (mut busy, mut longest) = (0, 0);
 
     loop {
-        let before = board;
-        let mut storage_changed = false;
+        let before = board.on;
 
         let mut keys = [0u8; 64];
         // Returns at once when no key was pressed.
@@ -196,16 +171,21 @@ fn main() -> Result<(), EspError> {
                 }
                 let command = String::from_utf8_lossy(command).into_owned();
                 line = None;
-                if let Some(answer) = storage.command(&command) {
-                    println!("{answer}");
-                    storage_changed = true;
+                if let Some(sound) = command.strip_prefix("sound ") {
+                    let sound = settings_from_line(sound);
+                    board = Board::with(sound);
+                    controls.release();
+                    match storage.save_sound(&sound) {
+                        Ok(()) => println!("stored"),
+                        Err(error) => println!("not stored: {error}"),
+                    }
                 } else if let Some(change) = command.strip_prefix("control ") {
                     if controls.listen(change) {
                         storage.save_controls(&controls);
                     } else {
                         println!("unknown control or parameter");
                     }
-                } else if !board.listen(&command) {
+                } else {
                     println!("unknown command");
                 }
                 continue;
@@ -216,16 +196,8 @@ fn main() -> Result<(), EspError> {
                     mode = key;
                     println!("mode {}", mode as char);
                 }
-                b'1'..=b'4' => {
-                    board.press(usize::from(key - b'1'));
-                }
-                b'b' => {
-                    board.choose((board.song + SONGS.len() - 1) % SONGS.len(), 0);
-                }
-                b'n' => {
-                    board.choose((board.song + 1) % SONGS.len(), 0);
-                }
-                b'?' => print!("{}", board.report()),
+                b'1'..=b'4' => board.press(usize::from(key - b'1')),
+                b'?' => println!("{}", board.report()),
                 b'r' => show_readings = !show_readings,
                 b'c' if controls.calibrate() => {
                     println!("now press the toe down slowly, until it clicks");
@@ -236,31 +208,16 @@ fn main() -> Result<(), EspError> {
         }
 
         for (number, switch) in switches.iter_mut().enumerate() {
-            match switch.button.pressed(switch.pin.is_low()) {
-                Some(Press::Down) => board.press(number),
-                Some(Press::Held) => board.hold(number),
-                None => false,
-            };
-        }
-
-        if board != before {
-            print!("{}", board.report());
-            if board.song != before.song {
-                show_song = SHOW_SONG;
+            if switch.button.pressed(switch.pin.is_low()) {
+                board.press(number);
             }
         }
-        if storage_changed || (board.song, board.section) != (before.song, before.section) {
-            section = storage.load(board.song, board.section);
-            controls.release();
+
+        if board.on != before {
+            println!("{}", board.report());
         }
-        show_song = u32::saturating_sub(show_song, 1);
-        let lights = if show_song > 0 {
-            board.song_lights()
-        } else {
-            board.lights()
-        };
-        for (switch, light) in switches.iter_mut().zip(lights) {
-            switch.led.set_level(light.into())?;
+        for (switch, on) in switches.iter_mut().zip(board.on) {
+            switch.led.set_level(on.into())?;
         }
 
         // The driver may return part of a buffer; keep reading until it is full.
@@ -279,14 +236,14 @@ fn main() -> Result<(), EspError> {
             _ => rocker.read_raw(),
         };
         if let Ok(reading) = reading {
-            match controls.read(next_pot, reading, &mut section) {
+            match controls.read(next_pot, reading, &mut board.sound) {
                 Some(true) => storage.save_controls(&controls),
                 Some(false) => println!("the rocker moved too little, nothing has changed"),
                 None => {}
             }
         }
         next_pot = (next_pot + 1) % 4;
-        let settings = board.apply(controls.apply(section));
+        let settings = board.apply(controls.apply(board.sound));
 
         for (sample, frame) in sound.iter_mut().zip(buffer.chunks_exact(FRAME_BYTES)) {
             let left = i32::from_le_bytes([frame[0], frame[1], frame[2], frame[3]]);

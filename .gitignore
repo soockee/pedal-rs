@@ -1,2 +1,4 @@
 target/
 .embuild/
+# Riffs from tabs of real songs: never publish them.
+*.local.json

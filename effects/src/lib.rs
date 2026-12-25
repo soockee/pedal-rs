@@ -2,22 +2,16 @@
 //! can be tested on a computer and run unchanged on the ESP32.
 
 mod amp;
-mod board;
-mod controls;
 mod echo;
 mod pitch;
 mod pluck;
 mod rig;
-mod songs;
 
 pub use amp::{Amp, Gate};
-pub use board::*;
-pub use controls::Controls;
 pub use echo::Echo;
 pub use pitch::Pitch;
 pub use pluck::Pluck;
 pub use rig::{KNOBS, Knob, KnobInfo, Rig, Settings};
-pub use songs::{SONGS, SWITCHES, Section, Song};
 
 pub(crate) const SAMPLE_RATE: f32 = 48_000.0;
 /// Multiplying is much faster than dividing on the ESP32.

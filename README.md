@@ -1,6 +1,6 @@
 # pedal-rs
 
-Firmware for a bass pedal, in Rust, for an ESP32-WROOM-32 with a PCM1808 (input) and a PCM5102A (output). Its goal is the bass sound of Tool: choose a song and a section, and get close to what Justin Chancellor plays there.
+Firmware for a bass pedal, in Rust, for an ESP32-WROOM-32 with a PCM1808 (input) and a PCM5102A (output). It keeps one sound and plays it without a computer. Which sound, for example one of a song by Tool, you choose in [pedal-desktop](https://github.com/soockee/pedal-desktop).
 
 ## Start
 
@@ -21,20 +21,19 @@ In the monitor, press one letter:
 | `t` | Plays a quiet 440 Hz tone. Needs only the PCM5102A |
 | `m` | Mute |
 | `1` to `4` | The same as the four buttons, see below |
-| `b`, `n` | Last and next song |
 | `r` | Shows the readings of the [knobs and the rocker](#knobs-and-rocker) five times a second. Press it again to stop |
 | `c` | Calibrates the rocker |
-| `?` | Prints what is chosen |
+| `?` | Prints which effects are on |
 
 It prints the input level once a second, where `-140 dB` is silence, and how busy the chip is. The effects have to be ready before the next buffer, so `longest` must stay below 100 %.
 
-## Songs
+## The sound
 
-After power-on you are in the first song, "Own sound". There, the four buttons turn drive, tremolo, delay and flanger on and off.
+The pedal keeps one sound: the position of every knob in [rig.rs](effects/src/rig.rs). The four buttons turn its drive, tremolo, delay and flanger on and off. A new pedal starts with a neutral sound and all four off.
 
-Hold the fourth button (red) for the next song, or the first (yellow) for the last one. For a moment the LEDs show the number of the song: they count 1, 2, 4 and 8, and you add the lit ones. After that, the buttons choose the section of the song, and the LED of the chosen one is lit.
+Put another sound on it with the button **Put this sound on the board** in [pedal-desktop](https://github.com/soockee/pedal-desktop). The effects that it uses are then on, and the pedal remembers it when the power is off. Without the app, send `:sound` and some knobs in the monitor, for example `:sound fuzz 0.4 delay_level 0.5`. The other knobs go to their defaults.
 
-The songs are in [effects/src/songs.rs](effects/src/songs.rs). Interviews and gear lists tell which effects are used in which song, but almost never how the knobs stand. So the values are starting points. Change them by ear in [pedal-desktop](https://github.com/soockee/pedal-desktop): what you save there is also stored on the pedal and stays when the power is off.
+The pedal does not know any songs. Their sounds are in [songs](songs/src/lib.rs), for the desktop app and the web page. Interviews and gear lists tell which effects are used in which song, but almost never how the knobs stand. A few sounds are measured on the recordings, and the text of each song says which. The rest are starting points.
 
 ## VS Code
 
@@ -47,7 +46,7 @@ VS Code runs on Windows, while Rust and its extensions run in the container.
 
 rust-analyzer needs a few minutes the first time, because it compiles ESP-IDF once for itself. If opening hangs at "Starting container" for more than a minute, close the window and reopen the folder in the container: the second try finds the container already running.
 
-To run tests, click **Run Test** above a test, or open the Testing panel (flask icon) and run `effects`. Do not use "run all" there: it also tries to test the firmware, which only runs on the ESP32. **Debug** above a test stops at your breakpoints.
+To run tests, click **Run Test** above a test, or open the Testing panel (flask icon) and run `effects`, `board` or `songs`. Do not use "run all" there: it also tries to test the firmware, which only runs on the ESP32. **Debug** above a test stops at your breakpoints.
 
 Flash and monitor from a PowerShell window on Windows, because the container cannot reach the USB port.
 
@@ -58,18 +57,23 @@ bass - tone filter - equalizer -+- clean amp -----------------------------------
                                 +- tremolo - octave - chorus - flanger - drive - delay -+
 ```
 
-Everything is in the crate [effects](effects/src), which also runs in the desktop app and on the web page:
+They are in the crate [effects](effects/src), which also runs in the desktop app and on the web page:
 
 | File | What is in it |
 |---|---|
 | [lib.rs](effects/src/lib.rs) | The basic effects: drive, tremolo, delay, flanger (also used as the chorus) and filter |
 | [amp.rs](effects/src/amp.rs) | The distorted amp with its speaker, and the gate |
-| [echo.rs](effects/src/echo.rs) | The delay of the songs: its time can change while playing |
+| [echo.rs](effects/src/echo.rs) | The delay of the rig: its time can change while playing |
 | [pitch.rs](effects/src/pitch.rs) | The octave and the fifth, for one note at a time |
 | [rig.rs](effects/src/rig.rs) | All of them together, and the knobs |
-| [songs.rs](effects/src/songs.rs) | The songs and their sections |
-| [board.rs](effects/src/board.rs) | What the buttons do, and how the pedal and the computer talk |
-| [controls.rs](effects/src/controls.rs) | The knobs and the rocker: taking over, calibration and toe switch |
+
+The effects know nothing about the pedal or about songs. Those have crates of their own:
+
+| File | What is in it |
+|---|---|
+| [board: buttons.rs](board/src/buttons.rs) | The sound on the pedal, what the buttons do, and how the pedal and the computer talk |
+| [board: controls.rs](board/src/controls.rs) | The knobs and the rocker: taking over, calibration and toe switch |
+| [songs](songs/src/lib.rs) | The songs and their sections: only which knob stands where |
 
 The words used in the code are explained in the [glossary](GLOSSARY.md).
 
@@ -91,7 +95,7 @@ Unplug USB before changing wires.
 
 ### Buttons and LEDs
 
-The four buttons switch the effects or choose the section of a [song](#songs), and the LEDs show what is on. They work without the audio modules, and they also control [pedal-desktop](https://github.com/soockee/pedal-desktop).
+The four buttons switch the effects of [the sound](#the-sound), and the LEDs show what is on. They work without the audio modules, and they also control [pedal-desktop](https://github.com/soockee/pedal-desktop).
 
 ![Breadboard with four buttons, four LEDs and four resistors](page/breadboard.svg)
 
@@ -139,15 +143,15 @@ Each number must follow its potentiometer from 0 to 4095 and rest when you let g
 :control knob1 master knob2 fuzz knob3 middle
 ```
 
-- `master` is the volume of the whole pedal. It works at once in every song, from silent up to the volume that is stored in the section.
-- `fuzz` and `middle` are values of the section. After a change of the section, such a knob does nothing (`waits`) until you turn it past the stored value, and then it takes over (`on`). What you turn is not stored: when you come back to the section, its stored values are there again.
+- `master` is the volume of the whole pedal. It works at once with every sound, from silent up to the volume that belongs to the sound.
+- `fuzz` and `middle` are values of the sound. After power-on and with a new sound, such a knob does nothing (`waits`) until you turn it past the stored value, and then it takes over (`on`). What you turn is not stored: after the next power-on, the stored values are there again.
 
 These three are only a suggestion. Instead of `fuzz` and `middle` you can choose every parameter in the list at the top of [rig.rs](effects/src/rig.rs), by its name in the first quotation marks. `off` switches a knob off, also a single one: `:control knob2 off`. Do that when a potentiometer is missing, because its pin reads anything. The pedal remembers all this when the power is off.
 
 **Calibrate the rocker** once. Put the heel down, press `c` in the monitor, then press the toe down slowly until it clicks. After that, the toe switch turns the rocker on and off:
 
-- On: the rocker decides. At first that is `cutoff`, a wah: low at the heel, high at the toe. A section with little resonance gets more of it meanwhile, otherwise you would hardly hear the wah. How much is `WAH_RESONANCE` in [controls.rs](effects/src/controls.rs). To choose something else, for example a volume pedal: `:control rocker master`.
-- Off, as after power-on: the stored value of the section counts.
+- On: the rocker decides. At first that is `cutoff`, a wah: low at the heel, high at the toe. A sound with little resonance gets more of it meanwhile, otherwise you would hardly hear the wah. How much is `WAH_RESONANCE` in [controls.rs](board/src/controls.rs). To choose something else, for example a volume pedal: `:control rocker master`.
+- Off, as after power-on: the stored value of the sound counts.
 
 While you move a knob or the rocker, watch `longest` in the monitor: it must stay below 100 %.
 

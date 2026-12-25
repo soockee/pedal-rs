@@ -1,16 +1,15 @@
-//! Which knobs to turn for which song.
+//! Which knobs to turn for which song. Only data: the effects and the pedal do not know it.
 //!
 //! Interviews and gear lists tell which effects Justin Chancellor uses where, but almost never
 //! how the knobs stand. So the values here are starting points: change them by ear.
 
-use crate::Knob::{self, *};
-use crate::Settings;
+use effects::Knob::{self, *};
+use effects::Settings;
 
 pub struct Song {
     pub name: &'static str,
     /// What is known about its sound, and what is only a guess.
     pub about: &'static str,
-    /// At most four, because the board has four buttons.
     pub sections: &'static [Section],
 }
 
@@ -30,15 +29,6 @@ const fn section(name: &'static str, sound: &'static [&'static [(Knob, f32)]]) -
     Section { name, sound }
 }
 
-/// The first song is for free playing: there, the buttons switch these effects on and off
-/// by setting the knob to 0.
-pub const SWITCHES: [(&str, Knob); 4] = [
-    ("drive", Fuzz),
-    ("tremolo", TremoloDepth),
-    ("delay", DelayLevel),
-    ("flanger", FlangerDepth),
-];
-
 /// The bass itself with a little dirt. The tone is the one measured on the main riff of Schism:
 /// hardly any middle and a strong peak at 2500 Hz.
 const CLEAN: &[(Knob, f32)] = &[
@@ -52,6 +42,7 @@ const CLEAN: &[(Knob, f32)] = &[
     (Fuzz, 0.25),
 ];
 /// The second amp with full distortion and the same tone. The clean amp keeps the low end.
+/// Made up, so no song has it as a section of its own.
 const HEAVY: &[(Knob, f32)] = &[
     (Cutoff, 2550.0),
     (Resonance, 1.0),
@@ -121,6 +112,7 @@ const FIFTH_UP: &[(Knob, f32)] = &[
     (PitchDry, 0.8),
 ];
 
+/// The first one is for free playing.
 pub const SONGS: &[Song] = &[
     Song {
         name: "Own sound",
@@ -139,7 +131,7 @@ pub const SONGS: &[Song] = &[
     },
     Song {
         name: "Schism",
-        about: "Main riff and Intro chords are measured: this bass was compared with the recording. Octave up and Heavy are a guess.",
+        about: "Main riff and Intro chords are measured: this bass was compared with the recording. Octave up is a guess.",
         sections: &[
             section(
                 "Main riff",
@@ -158,7 +150,6 @@ pub const SONGS: &[Song] = &[
                 ]],
             ),
             section("Octave up", &[CLEAN, MIDDLE_UP, OCTAVE_UP]),
-            section("Heavy", &[HEAVY, MIDDLE_UP]),
             section(
                 "Intro chords",
                 &[&[
@@ -195,7 +186,7 @@ pub const SONGS: &[Song] = &[
             ),
             section("Verse", &[FORTY_SIX]),
             section(
-                "Heavy",
+                "Heavy (guess)",
                 &[
                     FORTY_SIX,
                     &[
@@ -232,7 +223,6 @@ pub const SONGS: &[Song] = &[
                 ],
             ),
             section("Verse", &[CLEAN]),
-            section("Heavy", &[HEAVY]),
         ],
     },
     Song {
@@ -248,7 +238,6 @@ pub const SONGS: &[Song] = &[
                 ],
             ),
             section("Octave up", &[CLEAN, OCTAVE_UP]),
-            section("Heavy", &[HEAVY]),
         ],
     },
     Song {
@@ -279,7 +268,6 @@ pub const SONGS: &[Song] = &[
         sections: &[
             section("Clean", &[CLEAN]),
             section("Octave up", &[CLEAN, OCTAVE_UP]),
-            section("Heavy", &[HEAVY]),
         ],
     },
     Song {
@@ -288,7 +276,6 @@ pub const SONGS: &[Song] = &[
         sections: &[
             section("Main riff", &[CLEAN]),
             section("Octave up", &[CLEAN, OCTAVE_UP]),
-            section("Heavy", &[HEAVY]),
             section(
                 "Wah + fuzz",
                 &[
@@ -308,44 +295,37 @@ pub const SONGS: &[Song] = &[
                 &[CLEAN, FIFTH_UP, &[(TremoloRate, 5.0), (TremoloDepth, 0.6)]],
             ),
             section("Verse", &[CLEAN]),
-            section("Heavy", &[HEAVY]),
         ],
     },
     Song {
         name: "Opiate (live)",
         about: "A fan's tab of the live intro names a delay of 425 ms with a feedback of 35 and a flanger in the middle.",
-        sections: &[
-            section(
-                "Intro",
+        sections: &[section(
+            "Intro",
+            &[
+                CLEAN,
+                FLANGED,
                 &[
-                    CLEAN,
-                    FLANGED,
-                    &[
-                        (DelayTime, 425.0),
-                        (DelayLevel, 0.6),
-                        (DelayFeedback, 0.35),
-                        (FlangerDepth, 0.5),
-                        (Chorus, 0.0),
-                    ],
+                    (DelayTime, 425.0),
+                    (DelayLevel, 0.6),
+                    (DelayFeedback, 0.35),
+                    (FlangerDepth, 0.5),
+                    (Chorus, 0.0),
                 ],
-            ),
-            section("Heavy", &[HEAVY]),
-        ],
+            ],
+        )],
     },
     Song {
         name: "Fear Inoculum",
         about: "He named delay and flanger himself. The time is half a beat at 88 beats per minute, which is a guess.",
-        sections: &[
-            section(
-                "Intro",
-                &[
-                    CLEAN,
-                    FLANGED,
-                    &[(DelayTime, 341.0), (DelayLevel, 0.6), (DelayFeedback, 0.4)],
-                ],
-            ),
-            section("Heavy", &[HEAVY]),
-        ],
+        sections: &[section(
+            "Intro",
+            &[
+                CLEAN,
+                FLANGED,
+                &[(DelayTime, 341.0), (DelayLevel, 0.6), (DelayFeedback, 0.4)],
+            ],
+        )],
     },
     Song {
         name: "Pneuma",
@@ -359,7 +339,7 @@ pub const SONGS: &[Song] = &[
                 ],
             ),
             section(
-                "Heavy",
+                "Heavy (guess)",
                 &[
                     PNEUMA,
                     &[
@@ -410,38 +390,41 @@ pub const SONGS: &[Song] = &[
                     ],
                 ],
             ),
-            section("Heavy", &[HEAVY]),
         ],
     },
     Song {
         name: "Culling Voices",
         about: "He played it clean, on another bass and without effects.",
-        sections: &[
-            section("Clean", &[&[(Clean, 1.0), (Effects, 0.0), (Middle, 0.0)]]),
-            section("Heavy", &[HEAVY]),
-        ],
+        sections: &[section(
+            "Clean",
+            &[&[(Clean, 1.0), (Effects, 0.0), (Middle, 0.0)]],
+        )],
     },
     Song {
         name: "Descending",
         about: "He used another bass here, and his Wal for the distorted parts. The amounts are a guess.",
-        sections: &[
-            section("Clean", &[CLEAN, MIDDLE_UP, &[(Middle, 2.0)]]),
-            section("Heavy", &[HEAVY]),
-        ],
+        sections: &[section("Clean", &[CLEAN, MIDDLE_UP, &[(Middle, 2.0)]])],
+    },
+    Song {
+        name: "Any song",
+        about: "Made up, not the sound of a certain song: a clean amp and a distorted amp together, as he plays, with a lot of distortion.",
+        sections: &[section("Heavy", &[HEAVY])],
     },
 ];
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Pluck, Rig};
+    use effects::{Pluck, Rig};
 
     #[test]
-    fn songs_fit_the_board() {
-        assert_eq!(SONGS[0].sections.len(), 1);
-        assert!(SONGS.len() <= 16, "four LEDs can show 0 to 15");
+    fn every_name_is_there_only_once() {
+        let mut names = std::collections::HashSet::new();
         for song in SONGS {
-            assert!((1..=4).contains(&song.sections.len()), "{}", song.name);
+            assert!(!song.sections.is_empty(), "{}", song.name);
+            for section in song.sections {
+                assert!(names.insert((song.name, section.name)));
+            }
         }
     }
 

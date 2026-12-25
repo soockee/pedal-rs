@@ -1,6 +1,6 @@
 # Glossary
 
-The words used in [effects/src](effects/src). A new effect should use the same ones.
+The words used in [effects](effects/src), [board](board/src) and [songs](songs/src). A new effect should use the same ones.
 
 ## Sound
 
@@ -38,7 +38,7 @@ The words used in [effects/src](effects/src). A new effect should use the same o
 |---|---|
 | `Controls` | The three knobs you can touch, and the rocker. |
 | `Target` | What one of them controls: one of the knobs above, or `Master`. |
-| `Master` | The volume of the whole pedal, on top of the `volume` of the section. |
+| `Master` | The volume of the whole pedal, on top of the `volume` of the sound. |
 | `Pot` | Potentiometer: the part inside that measures how far it is turned. |
 | `reading` | What the ESP32 measures there, from 0 to 4095. |
 | `travel` | How far something is turned, from 0.0 to 1.0. |
@@ -74,7 +74,7 @@ The words used in [effects/src](effects/src). A new effect should use the same o
 |---|---|
 | `Rig` | All effects together, with the clean amp and the effects amp. |
 | `Song`, `Section` | A song and one part of it. Each section has its own settings. |
-| `Board` | What is chosen on the pedal: song, section and the switched effects. |
+| `Board` | The one sound that the pedal keeps, and which of its effects are switched on. |
 | `scale` | For other sample rates than 48,000: times and frequencies are multiplied by it. |
 
 The web page draws the places in the buffer as plates. The code calls them samples.

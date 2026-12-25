@@ -15,6 +15,8 @@ cargo build --release --target wasm32-unknown-unknown "${flags[@]}"
 
 mkdir -p "$target/site"
 cp index.html breadboard.svg breadboard.jpg "$target/wasm32-unknown-unknown/release/page.wasm" "$target/site/"
+# Riffs from tabs, only on this computer. Git leaves the file out, so it is never published.
+if [ -f riffs.local.json ]; then cp riffs.local.json "$target/site/"; fi
 
 if [ "${1:-}" = live ]; then
     echo "Open http://localhost:7878 in your browser. Ctrl+C stops it."
