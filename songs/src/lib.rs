@@ -338,13 +338,13 @@ pub const SONGS: &[Song] = &[
     },
     Song {
         name: "Fear Inoculum",
-        about: "He named delay and flanger himself. The time is half a beat at 88 beats per minute, which is a guess.",
+        about: "He named delay and flanger himself. The time of the echo is measured on the recording, the rest is a guess.",
         sections: &[section(
             "Intro",
             &[
                 CLEAN,
                 FLANGED,
-                &[(DelayTime, 341.0), (DelayLevel, 0.6), (DelayFeedback, 0.4)],
+                &[(DelayTime, 335.0), (DelayLevel, 0.6), (DelayFeedback, 0.4)],
             ],
         )],
     },
@@ -394,9 +394,27 @@ pub const SONGS: &[Song] = &[
     },
     Song {
         name: "Invincible",
-        about: "He named delay, flanger, chorus, distortion and an octave for the middle part. The amounts are a guess.",
+        about: "Main riff is measured on the recording at 2:22, with an echo after 406 ms. For the middle part he named delay, flanger, chorus, distortion and an octave, and those amounts are a guess.",
         sections: &[
-            section("Main riff", &[CLEAN]),
+            section(
+                "Main riff",
+                &[&[
+                    (Cutoff, 2000.0),
+                    (Resonance, 1.0),
+                    (Deep, 9.0),
+                    (Bass, 5.0),
+                    (Middle, -11.5),
+                    (Treble, 2.5),
+                    (Fuzz, 0.6),
+                    (Bite, 4850.0),
+                    (Clean, 0.0),
+                    (Effects, 1.0),
+                    (DelayTime, 406.0),
+                    (DelayLevel, 1.0),
+                    (DelayFeedback, 0.0),
+                    (Volume, 0.35),
+                ]],
+            ),
             section(
                 "Middle",
                 &[
@@ -405,7 +423,7 @@ pub const SONGS: &[Song] = &[
                     FLANGED,
                     &[
                         (Fuzz, 0.6),
-                        (DelayTime, 400.0),
+                        (DelayTime, 406.0),
                         (DelayLevel, 0.4),
                         (DelayFeedback, 0.3),
                     ],
