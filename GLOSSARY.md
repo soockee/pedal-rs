@@ -23,6 +23,10 @@ The words used in [effects](effects/src), [board](board/src) and [songs](songs/s
 | `gain` | How many times louder the sound gets before the distortion. The knob for it is called fuzz. |
 | `bite_hz` | Amp: the highest tones the speaker lets through. |
 | `Deep` | More of the lowest notes, below about 110 Hz. |
+| `Presence` | Equalizer: how much louder the tones around `presence_at` get, like the metallic clank of the strings. |
+| `split_hz` | Amp: only tones above it are distorted. |
+| `Compress` | How strongly loud notes get quieter and quiet ones louder. |
+| `Room` | How loud the small room around the bass is. |
 | `cutoff_hz` | Filter: tones above it get quieter. |
 | `resonance` | Filter: how much louder the tones right at the cutoff get. |
 | `touch` | How much the filter opens when you play harder, like a wah that follows your hand. |
