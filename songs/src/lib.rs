@@ -99,6 +99,8 @@ const PNEUMA: &[(Knob, f32)] = &[
     (Effects, 1.0),
     (Volume, 0.4),
 ];
+/// Only the chorus. The amounts are a guess.
+const CHORUS: &[(Knob, f32)] = &[(Effects, 0.7), (Clean, 0.5), (Chorus, 0.6)];
 const OCTAVE_UP: &[(Knob, f32)] = &[
     (Effects, 0.7),
     (PitchSteps, 12.0),
@@ -207,7 +209,7 @@ pub const SONGS: &[Song] = &[
     },
     Song {
         name: "The Patient",
-        about: "In the intro he turns the tone knob of his bass by hand. Here the filter moves by itself: set Sweep to 0 to turn Cutoff yourself.",
+        about: "In the intro he turns the tone knob of his bass by hand, through a flanger. Here the filter moves by itself: set Sweep to 0 to turn Cutoff yourself. The tab names the flanger and an echo after 400 ms, the amounts are a guess.",
         sections: &[
             section(
                 "Intro",
@@ -219,10 +221,20 @@ pub const SONGS: &[Song] = &[
                         (Resonance, 0.6),
                         (Sweep, 0.8),
                         (SweepRate, 0.1),
+                        (FlangerDepth, 0.5),
+                        (FlangerFeedback, 0.3),
+                        (FlangerRate, 0.25),
                     ],
                 ],
             ),
             section("Verse", &[CLEAN]),
+            section(
+                "Echo",
+                &[
+                    CLEAN,
+                    &[(DelayTime, 400.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
         ],
     },
     Song {
@@ -242,14 +254,22 @@ pub const SONGS: &[Song] = &[
     },
     Song {
         name: "Disposition",
-        about: "Gear lists name a delay and a harmony a fifth or an octave up. Time and amounts are a guess.",
+        about: "The tab names an echo after 330 ms, and a harmony a fifth and an octave up at once. This pedal has only one of them at a time. The amounts are a guess.",
         sections: &[
             section(
-                "Fifth up",
+                "Echo",
+                &[
+                    CLEAN,
+                    &[(DelayTime, 330.0), (DelayLevel, 0.5), (DelayFeedback, 0.4)],
+                ],
+            ),
+            section("Fifth up", &[CLEAN, FIFTH_UP]),
+            section(
+                "Fifth up + echo",
                 &[
                     CLEAN,
                     FIFTH_UP,
-                    &[(DelayTime, 440.0), (DelayLevel, 0.5), (DelayFeedback, 0.4)],
+                    &[(DelayTime, 330.0), (DelayLevel, 0.5), (DelayFeedback, 0.4)],
                 ],
             ),
             section(
@@ -257,7 +277,7 @@ pub const SONGS: &[Song] = &[
                 &[
                     CLEAN,
                     OCTAVE_UP,
-                    &[(DelayTime, 440.0), (DelayLevel, 0.5), (DelayFeedback, 0.4)],
+                    &[(DelayTime, 330.0), (DelayLevel, 0.5), (DelayFeedback, 0.4)],
                 ],
             ),
         ],
@@ -288,13 +308,14 @@ pub const SONGS: &[Song] = &[
     },
     Song {
         name: "Right in Two",
-        about: "Gear lists name a tremolo and a harmony a fifth up. Rate and amounts are a guess.",
+        about: "Gear lists name a tremolo and a harmony a fifth up, the tab also a chorus. Rate and amounts are a guess.",
         sections: &[
             section(
                 "Intro",
                 &[CLEAN, FIFTH_UP, &[(TremoloRate, 5.0), (TremoloDepth, 0.6)]],
             ),
             section("Verse", &[CLEAN]),
+            section("Fifth up + chorus", &[CLEAN, FIFTH_UP, &[(Chorus, 0.6)]]),
         ],
     },
     Song {
@@ -402,8 +423,232 @@ pub const SONGS: &[Song] = &[
     },
     Song {
         name: "Descending",
-        about: "He used another bass here, and his Wal for the distorted parts. The amounts are a guess.",
-        sections: &[section("Clean", &[CLEAN, MIDDLE_UP, &[(Middle, 2.0)]])],
+        about: "He used another bass here, and his Wal for the distorted parts. The tab names chorus and whammy, but not how far the whammy goes: an octave is a guess, and so are the amounts.",
+        sections: &[
+            section("Clean", &[CLEAN, MIDDLE_UP, &[(Middle, 2.0)]]),
+            section("Chorus", &[CLEAN, MIDDLE_UP, CHORUS, &[(Middle, 2.0)]]),
+            section("Octave up", &[HEAVY, OCTAVE_UP]),
+        ],
+    },
+    Song {
+        name: "Opiate²",
+        about: "The tab names an echo after 390 ms, and an octave up with it before the end. The amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section(
+                "Echo",
+                &[
+                    CLEAN,
+                    &[(DelayTime, 390.0), (DelayLevel, 0.6), (DelayFeedback, 0.3)],
+                ],
+            ),
+            section(
+                "Octave up + echo",
+                &[
+                    CLEAN,
+                    OCTAVE_UP,
+                    &[(DelayTime, 390.0), (DelayLevel, 0.6), (DelayFeedback, 0.3)],
+                ],
+            ),
+        ],
+    },
+    Song {
+        name: "Jerk Off (Live)",
+        about: "The tab of the live version names chorus, and octave up, distortion and an echo together. The time of the echo and the amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section("Chorus", &[CLEAN, CHORUS]),
+            section(
+                "Octave up + echo",
+                &[
+                    HEAVY,
+                    OCTAVE_UP,
+                    &[(DelayTime, 400.0), (DelayLevel, 0.4), (DelayFeedback, 0.3)],
+                ],
+            ),
+        ],
+    },
+    Song {
+        name: "H.",
+        about: "The tabs name distortion, a chorus in between and an echo after 160 ms. The amounts are a guess.",
+        sections: &[
+            section("Chorus", &[CLEAN, CHORUS]),
+            section(
+                "Chorus + echo",
+                &[
+                    CLEAN,
+                    CHORUS,
+                    &[(DelayTime, 160.0), (DelayLevel, 0.4), (DelayFeedback, 0.2)],
+                ],
+            ),
+            section("Heavy", &[HEAVY]),
+        ],
+    },
+    Song {
+        name: "Eulogy",
+        about: "The tab names a harmony a fifth or sixth up at the start and then a flanger. The amounts are a guess.",
+        sections: &[
+            section("Flanger", &[CLEAN, FLANGED, &[(Chorus, 0.0)]]),
+            section("Fifth up", &[CLEAN, FIFTH_UP]),
+        ],
+    },
+    Song {
+        name: "Jimmy",
+        about: "The tab names a flanger near the end. The amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section("Flanger", &[CLEAN, FLANGED, &[(Chorus, 0.0)]]),
+        ],
+    },
+    Song {
+        name: "Ænema",
+        about: "The tab names a chorus for three bars. The amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section("Chorus", &[CLEAN, CHORUS]),
+        ],
+    },
+    Song {
+        name: "Pushit",
+        about: "The tab names an echo after 400 ms in the quiet part, and there a flanger with a fifth up. The amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section(
+                "Echo",
+                &[
+                    CLEAN,
+                    &[(DelayTime, 400.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+            section(
+                "Fifth up + flanger",
+                &[
+                    CLEAN,
+                    FIFTH_UP,
+                    &[
+                        (FlangerDepth, 0.7),
+                        (FlangerFeedback, 0.4),
+                        (FlangerRate, 0.25),
+                    ],
+                    &[(DelayTime, 400.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+        ],
+    },
+    Song {
+        name: "The Grudge",
+        about: "The tab names an echo after 310 ms. The tone is the one of Schism, and the amounts are a guess.",
+        sections: &[
+            section("Main riff", &[CLEAN]),
+            section(
+                "Echo",
+                &[
+                    CLEAN,
+                    &[(DelayTime, 310.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+        ],
+    },
+    Song {
+        name: "Parabol / Parabola",
+        about: "The tab names a flanger with reverb in Parabol and fuzz in Parabola. This pedal has no reverb. The amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section("Flanger", &[CLEAN, FLANGED, &[(Chorus, 0.0)]]),
+            section("Fuzz", &[HEAVY, &[(Fuzz, 0.8)]]),
+        ],
+    },
+    Song {
+        name: "Reflection",
+        about: "The tab names distortion twice. The amounts are a guess.",
+        sections: &[section("Clean", &[CLEAN]), section("Heavy", &[HEAVY])],
+    },
+    Song {
+        name: "Jambi",
+        about: "The tab names an echo after 380 ms with a flanger, and a second bass with whammy and distortion. The octave and the amounts are a guess.",
+        sections: &[
+            section("Main riff", &[CLEAN]),
+            section(
+                "Flanger + echo",
+                &[
+                    CLEAN,
+                    FLANGED,
+                    &[(Chorus, 0.0)],
+                    &[(DelayTime, 380.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+            section("Octave up + fuzz", &[HEAVY, OCTAVE_UP]),
+        ],
+    },
+    Song {
+        name: "Wings for Marie (Pt 1)",
+        about: "The tab names flanger and echo for one part. The time and the amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section(
+                "Flanger + echo",
+                &[
+                    CLEAN,
+                    FLANGED,
+                    &[(Chorus, 0.0)],
+                    &[(DelayTime, 400.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+        ],
+    },
+    Song {
+        name: "10,000 Days (Wings Pt 2)",
+        about: "The tab names an echo for one part. The time and the amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section(
+                "Echo",
+                &[
+                    CLEAN,
+                    &[(DelayTime, 400.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+        ],
+    },
+    Song {
+        name: "Rosetta Stoned",
+        about: "The tab names chorus, an echo after 340 ms and a wah. Here the wah follows how hard you play. The amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section("Chorus", &[CLEAN, CHORUS]),
+            section(
+                "Chorus + echo",
+                &[
+                    CLEAN,
+                    CHORUS,
+                    &[(DelayTime, 340.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+            section(
+                "Wah",
+                &[
+                    CLEAN,
+                    MIDDLE_UP,
+                    &[(Cutoff, 300.0), (Resonance, 0.7), (Touch, 0.7)],
+                ],
+            ),
+        ],
+    },
+    Song {
+        name: "No Quarter",
+        about: "The tab names an echo with a flanger. The time and the amounts are a guess.",
+        sections: &[
+            section("Clean", &[CLEAN]),
+            section(
+                "Flanger + echo",
+                &[
+                    CLEAN,
+                    FLANGED,
+                    &[(Chorus, 0.0)],
+                    &[(DelayTime, 400.0), (DelayLevel, 0.5), (DelayFeedback, 0.3)],
+                ],
+            ),
+        ],
     },
     Song {
         name: "Any song",
