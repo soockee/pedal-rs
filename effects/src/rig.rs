@@ -2,11 +2,13 @@
 //! all the pedals play the same bass at the same time.
 //!
 //! ```text
-//! bass - tone filter - equalizer -+- clean amp ----------------------------------------+- volume
-//!                                 +- tremolo - pitch - chorus - flanger - fuzz - delay -+
+//! bass - compressor - tone filter - equalizer -+- clean amp ----------------------------------------+- volume
+//!                                              +- tremolo - pitch - chorus - flanger - fuzz - delay -+
 //! ```
 
-use crate::{Amp, Echo, Filter, Flanger, Gate, Pitch, SAMPLE_RATE, SAMPLE_TIME, Tremolo};
+use crate::{
+    Amp, Compressor, Echo, Filter, Flanger, Gate, Pitch, SAMPLE_RATE, SAMPLE_TIME, Tremolo,
+};
 
 /// How a knob is called and how far it can be turned.
 pub struct KnobInfo {
@@ -61,16 +63,20 @@ knobs! {
     Volume          "volume"           "Level"        ""      0.0     1.0    0.01  0.6;
     Clean           "clean"            "Clean"        ""      0.0     1.0    0.01  0.7;
     Effects         "effects"          "Effects"      ""      0.0     1.0    0.01  0.5;
+    Compress        "compress"         "Compress"     ""      0.0     1.0    0.01  0.0;
     Deep            "deep"             "Deep"         " dB"   0.0    12.0    0.5   0.0;
     Bass            "bass"             "Bass"         " dB" -12.0    12.0    0.5   0.0;
     Middle          "middle"           "Middle"       " dB" -12.0    12.0    0.5   4.0;
-    Treble          "treble"           "Treble"       " dB" -12.0    12.0    0.5   0.0;
+    Treble          "treble"           "Treble"       " dB" -12.0    24.0    0.5   0.0;
+    Presence        "presence"         "Presence"     " dB"   0.0    24.0    0.5   0.0;
+    PresenceAt      "presence_at"      "Presence at"  " Hz" 500.0  5000.0   50.0   2300.0;
     Cutoff          "cutoff"           "Cutoff"       " Hz"  80.0  5000.0   10.0   5000.0;
     Resonance       "resonance"        "Resonance"    ""      0.0     1.0    0.01  0.0;
     Touch           "touch"            "Touch"        ""      0.0     1.0    0.01  0.0;
     Sweep           "sweep"            "Sweep"        ""      0.0     1.0    0.01  0.0;
     SweepRate       "sweep_rate"       "Sweep rate"   " Hz"   0.05    5.0    0.05  0.25;
     Fuzz            "fuzz"             "Fuzz"         ""      0.0     1.0    0.01  0.35;
+    Split           "split"            "Drive above"  " Hz" 110.0  1000.0   10.0   110.0;
     Bite            "bite"             "Bite"         " Hz" 1000.0  5000.0   50.0  3500.0;
     Gate            "gate"             "Gate"         ""      0.0     1.0    0.01  0.35;
     TremoloRate     "tremolo_rate"     "Rate"         " Hz"   0.1    20.0    0.1   4.0;
@@ -119,6 +125,7 @@ impl Settings {
         let filter = self.get(Cutoff) < 5000.0;
         let effect = |knob| self.get(Effects) > 0.0 && self.get(knob) > 0.0;
         [
+            (self.get(Compress) > 0.0, "Compressor"),
             (filter, "Tone filter"),
             (effect(TremoloDepth), "Tremolo"),
             (effect(PitchLevel), "Octave"),
@@ -194,6 +201,8 @@ struct Turned {
     bass: f32,
     middle: f32,
     treble: f32,
+    /// How much of the tones around the presence frequency is added.
+    presence: f32,
     gain: f32,
     threshold: f32,
     match_loudness: f32,
@@ -203,9 +212,11 @@ struct Turned {
 
 impl Turned {
     /// The knobs that [`Turned::new`] looks at.
-    const KNOBS: [Knob; 8] = {
+    const KNOBS: [Knob; 9] = {
         use Knob::*;
-        [Deep, Bass, Middle, Treble, Fuzz, Gate, PitchSteps, Bite]
+        [
+            Deep, Bass, Middle, Treble, Presence, Fuzz, Gate, PitchSteps, Bite,
+        ]
     };
 
     fn new(now: &Settings, scale: f32) -> Self {
@@ -216,6 +227,7 @@ impl Turned {
             bass: loudness(now.get(Bass)),
             middle: loudness(now.get(Middle)),
             treble: loudness(now.get(Treble)),
+            presence: loudness(now.get(Presence)) - 1.0,
             gain: Amp::gain(now.get(Fuzz)),
             threshold: 0.04 * gate * gate,
             // Distortion makes everything loud, so turn it down to match the clean amp.
@@ -235,7 +247,9 @@ pub struct Rig {
     turned: Turned,
     envelope: f32,
     sweep_phase: f32,
+    compressor: Compressor,
     deepest: Filter,
+    presence: Filter,
     tone: Filter,
     low: Filter,
     high: Filter,
@@ -257,7 +271,9 @@ impl Rig {
             turned: Turned::new(&Settings::default(), scale),
             envelope: 0.0,
             sweep_phase: 0.0,
+            compressor: Compressor::new(scale),
             deepest: Filter::new(),
+            presence: Filter::new(),
             tone: Filter::new(),
             low: Filter::new(),
             high: Filter::new(),
@@ -311,6 +327,7 @@ impl Rig {
             bass,
             middle,
             treble,
+            presence,
             gain,
             threshold,
             match_loudness,
@@ -337,6 +354,9 @@ impl Rig {
         self.flanger.set_rate(knob(FlangerRate) * scale);
         self.echo.set_time(goal.get(DelayTime) / scale);
 
+        let mut squeeze = self.compressor.gain(block, knob(Compress));
+        let presence_at = (knob(PresenceAt) * scale).min(5000.0);
+
         for sample in block {
             self.envelope = (self.envelope * 0.9997).max(sample.abs());
 
@@ -351,10 +371,15 @@ impl Rig {
             let low = self.low.process(input, 200.0 * scale, 0.0);
             let high = self.high.process_high(input, 2000.0 * scale);
             // No limit here: a hard cut would crackle, and the end of the rig has one.
-            let input = low * bass + (input - low - high) * middle + high * treble;
+            let mut input = low * bass + (input - low - high) * middle + high * treble;
+            if presence > 0.0 {
+                input += presence * self.presence.process_band(input, presence_at);
+            }
 
             // Before both amps, so that hum and hiss stop in the clean amp too.
             let input = input * self.gate.process(input, threshold);
+            // After the gate, or it would hear the hiss louder than it is.
+            let input = input * squeeze();
             let mut wet = 0.0;
             if knob(Effects) > 0.0 {
                 wet = self.tremolo.process(input, knob(TremoloDepth));
@@ -370,7 +395,7 @@ impl Rig {
                         .flanger
                         .process(wet, knob(FlangerDepth), knob(FlangerFeedback));
                 }
-                wet = self.amp.process(wet, gain, bite) * match_loudness;
+                wet = self.amp.process(wet, gain, bite, knob(Split)) * match_loudness;
             }
             // The delay always runs, so that old echoes never wait in it.
             let wet = self
@@ -439,6 +464,7 @@ mod tests {
         for (knob, value) in [
             (Knob::Cutoff, 400.0),
             (Knob::Resonance, 0.5),
+            (Knob::Presence, 6.0),
             (Knob::Touch, 0.3),
             (Knob::Sweep, 0.3),
             (Knob::TremoloDepth, 0.5),
@@ -479,6 +505,39 @@ mod tests {
         let settings = Settings::with(&[(Knob::Clean, 0.5), (Knob::Fuzz, 0.4)]);
         assert!(rms(&play(&hiss, &settings, 48_000.0)[24_000..]) < 1e-5);
         assert!(rms(&play(&quiet_note, &settings, 48_000.0)[24_000..]) > 0.01);
+    }
+
+    #[test]
+    fn the_compressor_brings_loud_and_quiet_notes_together() {
+        let difference = |compress| {
+            let settings = Settings::with(&[(Knob::Effects, 0.0), (Knob::Compress, compress)]);
+            let loud = |level| {
+                let sound = note(110.0, level, 1.0, 48_000.0);
+                rms(&play(&sound, &settings, 48_000.0)[24_000..])
+            };
+            loud(0.3) / loud(0.05)
+        };
+        assert!((difference(0.0) - 6.0).abs() < 0.1);
+        assert!(difference(1.0) < 2.5, "{}", difference(1.0));
+    }
+
+    #[test]
+    fn presence_lifts_its_own_tones_and_leaves_low_ones() {
+        let lift = |hz| {
+            let with = |presence| {
+                let settings = Settings::with(&[
+                    (Knob::Effects, 0.0),
+                    (Knob::Gate, 0.0),
+                    (Knob::Presence, presence),
+                    (Knob::PresenceAt, 2300.0),
+                ]);
+                let sound = note(hz, 0.02, 0.5, 48_000.0);
+                rms(&play(&sound, &settings, 48_000.0)[12_000..])
+            };
+            with(12.0) / with(0.0)
+        };
+        assert!((lift(2300.0) - 4.0).abs() < 0.3, "{}", lift(2300.0));
+        assert!((lift(80.0) - 1.0).abs() < 0.1, "{}", lift(80.0));
     }
 
     #[test]

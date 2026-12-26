@@ -32,12 +32,13 @@ impl Amp {
     }
 
     /// Call once per sample. `gain` comes from [`Amp::gain`]; 1.0 leaves the sound clean.
-    /// `bite_hz` goes from 1000.0 (dark) to 5000.0 (bright).
-    pub fn process(&mut self, sample: f32, gain: f32, bite_hz: f32) -> f32 {
+    /// `bite_hz` goes from 1000.0 (dark) to 5000.0 (bright). Only tones above `split_hz` are
+    /// distorted, from 110.0 (thick) to 1000.0 (only the metallic part).
+    pub fn process(&mut self, sample: f32, gain: f32, bite_hz: f32, split_hz: f32) -> f32 {
         // Two very gentle filters: a stronger one would shift low notes so much that they
         // cancel the clean amp.
         let step = std::f32::consts::TAU * SAMPLE_TIME * self.scale;
-        self.muddy += 110.0 * step * (sample - self.muddy);
+        self.muddy += split_hz * step * (sample - self.muddy);
         let tight = sample - self.muddy;
         let bent = bend(tight * gain);
         // Fade the distortion in, so that a gain of 1.0 is really clean.
@@ -114,7 +115,7 @@ mod tests {
     fn play(hz: f32, level: f32, fuzz: f32) -> Vec<f32> {
         let mut amp = Amp::new(1.0);
         note(hz, level)
-            .map(|sample| amp.process(sample, Amp::gain(fuzz), 4000.0))
+            .map(|sample| amp.process(sample, Amp::gain(fuzz), 4000.0, 110.0))
             .collect()
     }
 
@@ -164,9 +165,9 @@ mod tests {
     fn never_gets_too_loud_and_calms_down() {
         let mut amp = Amp::new(1.0);
         for sample in note(700.0, 1.0) {
-            assert!(amp.process(sample, 100.0, 5000.0).abs() <= 1.0);
+            assert!(amp.process(sample, 100.0, 5000.0, 110.0).abs() <= 1.0);
         }
-        let rest = (0..48_000).fold(0.0, |_, _| amp.process(0.0, 100.0, 5000.0));
+        let rest = (0..48_000).fold(0.0, |_, _| amp.process(0.0, 100.0, 5000.0, 110.0));
         assert!(rest.abs() < 0.001, "{rest}");
     }
 

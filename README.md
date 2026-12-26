@@ -53,8 +53,8 @@ Flash and monitor from a PowerShell window on Windows, because the container can
 ## Effects
 
 ```text
-bass - tone filter - equalizer -+- clean amp -------------------------------------------+- level
-                                +- tremolo - octave - chorus - flanger - drive - delay -+
+bass - compressor - tone filter - equalizer -+- clean amp -------------------------------------------+- level
+                                             +- tremolo - octave - chorus - flanger - drive - delay -+
 ```
 
 They are in the crate [effects](effects/src), which also runs in the desktop app and on the web page:
@@ -62,6 +62,7 @@ They are in the crate [effects](effects/src), which also runs in the desktop app
 | File | What is in it |
 |---|---|
 | [lib.rs](effects/src/lib.rs) | The basic effects: drive, tremolo, delay, flanger (also used as the chorus) and filter |
+| [compressor.rs](effects/src/compressor.rs) | The compressor: notes ring longer and are equally loud |
 | [amp.rs](effects/src/amp.rs) | The distorted amp with its speaker, and the gate |
 | [echo.rs](effects/src/echo.rs) | The delay of the rig: its time can change while playing |
 | [pitch.rs](effects/src/pitch.rs) | The octave and the fifth, for one note at a time |

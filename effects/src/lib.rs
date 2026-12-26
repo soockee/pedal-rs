@@ -2,12 +2,14 @@
 //! can be tested on a computer and run unchanged on the ESP32.
 
 mod amp;
+mod compressor;
 mod echo;
 mod pitch;
 mod pluck;
 mod rig;
 
 pub use amp::{Amp, Gate};
+pub use compressor::Compressor;
 pub use echo::Echo;
 pub use pitch::Pitch;
 pub use pluck::Pluck;
@@ -210,6 +212,15 @@ impl Filter {
         self.speed += step * high;
         self.low += step * self.speed;
         high
+    }
+
+    /// Only the tones around `hz`, as loud as they are.
+    pub fn process_band(&mut self, sample: f32, hz: f32) -> f32 {
+        const DAMPING: f32 = 1.0;
+        let step = std::f32::consts::TAU * SAMPLE_TIME * hz;
+        self.speed += step * (sample - self.low - DAMPING * self.speed);
+        self.low += step * self.speed;
+        self.speed * DAMPING
     }
 }
 
