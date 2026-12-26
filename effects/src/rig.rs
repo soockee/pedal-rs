@@ -304,12 +304,17 @@ impl Rig {
         for block in samples.chunks_mut(BLOCK) {
             if self.now != *goal {
                 let before = self.now;
+                let had_room = before.get(Knob::RoomLevel) > 0.0;
                 for ((now, goal), info) in self.now.0.iter_mut().zip(goal.0).zip(KNOBS) {
                     *now += (goal - *now) * 0.05;
                     // Arrive, instead of getting closer forever.
                     if (goal - *now).abs() < 0.0005 * (info.max - info.min) {
                         *now = goal;
                     }
+                }
+                // Or the old sound would wait in the room until it is turned up again.
+                if had_room && self.now.get(Knob::RoomLevel) == 0.0 {
+                    self.room.clear();
                 }
                 // The rocker moves all the time, and most of what it can control is not in here.
                 if Turned::KNOBS
@@ -528,6 +533,20 @@ mod tests {
         };
         assert!((difference(0.0) - 6.0).abs() < 0.1);
         assert!(difference(1.0) < 2.5, "{}", difference(1.0));
+    }
+
+    #[test]
+    fn no_old_sound_waits_in_the_room() {
+        let (mut on, mut off) = (Settings::default(), Settings::default());
+        on.set(Knob::RoomLevel, 1.0);
+        off.set(Knob::RoomLevel, 0.0);
+        let mut rig = Rig::new(SAMPLE_RATE);
+        rig.jump_to(&on);
+        rig.process(&mut note(110.0, 0.5, 0.5, SAMPLE_RATE), &on);
+        rig.process(&mut vec![0.0; 48_000], &off);
+        let mut after = vec![0.0; 24_000];
+        rig.process(&mut after, &on);
+        assert!(after.iter().all(|s| s.abs() < 1e-5), "{}", rms(&after));
     }
 
     #[test]

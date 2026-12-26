@@ -38,6 +38,15 @@ impl Room {
         }
     }
 
+    /// Makes the room silent at once.
+    pub fn clear(&mut self) {
+        for wall in &mut self.walls {
+            wall.buffer.fill(0.0);
+        }
+        self.muddy = 0.0;
+        self.smooth = Filter::new();
+    }
+
     /// Call once per sample. Returns only the room, without the bass itself.
     pub fn process(&mut self, sample: f32) -> f32 {
         let step = std::f32::consts::TAU * SAMPLE_TIME * self.scale;
