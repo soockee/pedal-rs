@@ -65,6 +65,7 @@ They are in the crate [effects](effects/src), which also runs in the desktop app
 | [compressor.rs](effects/src/compressor.rs) | The compressor: notes ring longer and are equally loud |
 | [amp.rs](effects/src/amp.rs) | The distorted amp with its speaker, and the gate |
 | [echo.rs](effects/src/echo.rs) | The delay of the rig: its time can change while playing |
+| [room.rs](effects/src/room.rs) | The small room around both amps |
 | [pitch.rs](effects/src/pitch.rs) | The octave and the fifth, for one note at a time |
 | [rig.rs](effects/src/rig.rs) | All of them together, and the knobs |
 

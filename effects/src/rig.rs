@@ -5,9 +5,11 @@
 //! bass - compressor - tone filter - equalizer -+- clean amp ----------------------------------------+- volume
 //!                                              +- tremolo - pitch - chorus - flanger - fuzz - delay -+
 //! ```
+//!
+//! Between the amps and the volume is a small room, which both share.
 
 use crate::{
-    Amp, Compressor, Echo, Filter, Flanger, Gate, Pitch, SAMPLE_RATE, SAMPLE_TIME, Tremolo,
+    Amp, Compressor, Echo, Filter, Flanger, Gate, Pitch, Room, SAMPLE_RATE, SAMPLE_TIME, Tremolo,
 };
 
 /// How a knob is called and how far it can be turned.
@@ -91,6 +93,7 @@ knobs! {
     DelayTime       "delay_time"       "Time"         " ms"  20.0  1000.0    1.0   440.0;
     DelayLevel      "delay_level"      "Level"        ""      0.0     1.0    0.01  0.0;
     DelayFeedback   "delay_feedback"   "Feedback"     ""      0.0     0.9    0.01  0.3;
+    RoomLevel       "room"             "Room"         ""      0.0     1.0    0.01  0.0;
 }
 
 const COUNT: usize = ALL.len();
@@ -133,6 +136,7 @@ impl Settings {
             (effect(FlangerDepth), "Flanger"),
             (effect(Fuzz), "Drive"),
             (effect(DelayLevel), "Delay"),
+            (self.get(RoomLevel) > 0.0, "Room"),
         ]
         .into_iter()
         .filter_map(|(used, name)| used.then_some(name))
@@ -260,6 +264,7 @@ pub struct Rig {
     flanger: Flanger,
     amp: Amp,
     echo: Echo,
+    room: Room,
 }
 
 impl Rig {
@@ -284,6 +289,7 @@ impl Rig {
             flanger: Flanger::new(0.0, 1.1 / scale, 4.2 / scale),
             amp: Amp::new(scale),
             echo: Echo::new(Knob::DelayTime.info().max / scale),
+            room: Room::new(scale),
         }
     }
 
@@ -402,7 +408,10 @@ impl Rig {
                 .echo
                 .process(wet, knob(DelayLevel), knob(DelayFeedback));
 
-            let output = input * knob(Clean) + wet * knob(Effects);
+            let mut output = input * knob(Clean) + wet * knob(Effects);
+            if knob(RoomLevel) > 0.0 {
+                output += self.room.process(output) * knob(RoomLevel);
+            }
             *sample = (output * knob(Volume)).clamp(-1.0, 1.0);
         }
     }

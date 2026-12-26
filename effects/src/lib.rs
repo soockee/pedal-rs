@@ -7,6 +7,7 @@ mod echo;
 mod pitch;
 mod pluck;
 mod rig;
+mod room;
 
 pub use amp::{Amp, Gate};
 pub use compressor::Compressor;
@@ -14,6 +15,7 @@ pub use echo::Echo;
 pub use pitch::Pitch;
 pub use pluck::Pluck;
 pub use rig::{KNOBS, Knob, KnobInfo, Rig, Settings};
+pub use room::Room;
 
 pub(crate) const SAMPLE_RATE: f32 = 48_000.0;
 /// Multiplying is much faster than dividing on the ESP32.
